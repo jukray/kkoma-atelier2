@@ -1,0 +1,73 @@
+// 저장소 인터페이스. 화면은 이 인터페이스만 사용합니다.
+// Supabase를 연결할 때는 같은 인터페이스를 구현해 createRepository에서 바꿉니다.
+import { DEFAULT_SETTINGS, type Artwork, type Pet, type Settings } from '../domain/types';
+
+export type StoreName = 'artworks' | 'images' | 'pets' | 'kv';
+
+export interface KeyValueStore {
+  readonly persistent: boolean;
+  get<T>(store: StoreName, key: string): Promise<T | undefined>;
+  all<T>(store: StoreName): Promise<T[]>;
+  put(store: StoreName, key: string, value: unknown): Promise<void>;
+  del(store: StoreName, key: string): Promise<void>;
+  clear(store: StoreName): Promise<void>;
+}
+
+export class MemoryStore implements KeyValueStore {
+  readonly persistent = false;
+  private data = new Map<string, Map<string, unknown>>();
+  private bucket(s: StoreName) {
+    let b = this.data.get(s);
+    if (!b) this.data.set(s, (b = new Map()));
+    return b;
+  }
+  async get<T>(s: StoreName, k: string) { return this.bucket(s).get(k) as T | undefined; }
+  async all<T>(s: StoreName) { return [...this.bucket(s).values()] as T[]; }
+  async put(s: StoreName, k: string, v: unknown) { this.bucket(s).set(k, structuredClone(v)); }
+  async del(s: StoreName, k: string) { this.bucket(s).delete(k); }
+  async clear(s: StoreName) { this.bucket(s).clear(); }
+}
+
+export class Repository {
+  constructor(private kv: KeyValueStore) {}
+
+  get persistent() { return this.kv.persistent; }
+
+  async listArtworks(): Promise<Artwork[]> {
+    return (await this.kv.all<Artwork>('artworks')).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+  getArtwork(id: string) { return this.kv.get<Artwork>('artworks', id); }
+  saveArtwork(a: Artwork) { return this.kv.put('artworks', a.id, a); }
+  /** 고화질 원본 이미지는 목록이 가벼워지도록 따로 보관합니다. */
+  getImage(artworkId: string) { return this.kv.get<string>('images', artworkId); }
+  saveImage(artworkId: string, dataUrl: string) { return this.kv.put('images', artworkId, dataUrl); }
+
+  async deleteArtwork(id: string) {
+    await this.kv.del('artworks', id);
+    await this.kv.del('images', id);
+  }
+
+  async listPets(): Promise<Pet[]> {
+    return (await this.kv.all<Pet>('pets')).sort((a, b) => b.bornAt - a.bornAt);
+  }
+  getPet(id: string) { return this.kv.get<Pet>('pets', id); }
+  savePet(p: Pet) { return this.kv.put('pets', p.id, p); }
+
+  async deletePet(id: string) {
+    const pet = await this.getPet(id);
+    await this.kv.del('pets', id);
+    if (pet) {
+      const art = await this.getArtwork(pet.artworkId);
+      if (art?.petId === id) await this.saveArtwork({ ...art, petId: undefined });
+    }
+  }
+
+  async getSettings(): Promise<Settings> {
+    return { ...DEFAULT_SETTINGS, ...(await this.kv.get<Settings>('kv', 'settings')) };
+  }
+  saveSettings(s: Settings) { return this.kv.put('kv', 'settings', s); }
+
+  async clearAll() {
+    for (const s of ['artworks', 'images', 'pets', 'kv'] as StoreName[]) await this.kv.clear(s);
+  }
+}

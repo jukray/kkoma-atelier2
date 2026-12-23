@@ -21,6 +21,8 @@ const TOOLS: { id: BrushTool; label: string }[] = [
 const PEN_COLORS = ['#3d3356', '#ff5a5f', '#3f6fe0', '#2fae72', '#a8714a', '#9b6ee8'];
 const SIZES = [10, 18, 32];
 
+const SIZE_NAMES = ['가는 선', '보통 선', '굵은 선'];
+
 export function DrawScreen({ artworkId, templateId }: { artworkId?: string; templateId?: string }) {
   const { repo, go } = useApp();
   const [state, setState] = useState<{ art: Artwork; engine: DrawingEngine } | null>(null);
@@ -143,6 +145,13 @@ function Studio({ art, engine, onBack }: { art: Artwork; engine: DrawingEngine; 
 
   const overall = template ? Math.round(Math.min(1, cover.reduce((a, b) => a + Math.min(1, b / 0.75), 0) / cover.length) * 100) : 0;
 
+  const sizeIndex = Math.max(0, SIZES.findIndex((n) => n === settings.size));
+  const nextSize = () => {
+    const i = (sizeIndex + 1) % SIZES.length;
+    setSettings((s) => ({ ...s, size: SIZES[i]! }));
+    say(SIZE_NAMES[i]!);
+  };
+
   return (
     <div className="screen studio">
       <div className="studio-top">
@@ -202,16 +211,11 @@ function Studio({ art, engine, onBack }: { art: Artwork; engine: DrawingEngine; 
           {TOOLS.map((t) => (
             <Btn key={t.id} onClick={() => setSettings((s) => ({ ...s, tool: t.id }))} icon={t.id} label={t.label} show active={settings.tool === t.id} className="tool" size={30} />
           ))}
+          <Btn onClick={nextSize} label={SIZE_NAMES[sizeIndex]!} show className="tool"><i className="sizedot" style={{ width: 8 + sizeIndex * 8, height: 8 + sizeIndex * 8 }} /></Btn>
         </div>
         <div className="row">
           {PEN_COLORS.map((c) => (
             <button key={c} type="button" aria-label={`색 ${c}`} className={`swatch ${settings.color === c ? 'swatch-on' : ''}`} style={{ background: c }} onClick={() => { sfx('tap'); setSettings((s) => ({ ...s, color: c, tool: s.tool === 'eraser' ? 'marker' : s.tool })); }} />
-          ))}
-          <span className="divider" />
-          {SIZES.map((n, i) => (
-            <button key={n} type="button" aria-label={['가는 선', '보통 선', '굵은 선'][i]} className={`sizer ${settings.size === n ? 'sizer-on' : ''}`} onClick={() => { sfx('tap'); setSettings((s) => ({ ...s, size: n })); }}>
-              <i style={{ width: 7 + i * 7, height: 7 + i * 7 }} />
-            </button>
           ))}
         </div>
         <button type="button" className={`cta ${nudge ? 'shake' : ''}`} onClick={() => void toColor()}>

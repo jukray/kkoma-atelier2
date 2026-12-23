@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/context';
 import { Btn, Header } from '../components/ui';
+import { clearProblems, problems } from '../core/errors';
 import { exportBackup, importBackup } from '../data/backup';
 import type { Artwork, Pet } from '../domain/types';
 import { dataUrlToBlob, safeName, saveFile, type SaveOutcome } from '../services/files';
@@ -54,7 +55,9 @@ export function Gate({ onPass }: { onPass: () => void }) {
 }
 
 function Panel() {
-  const { repo, settings, update, reloadSettings, go } = useApp();
+  const { repo, usage, settings, update, reloadSettings, go } = useApp();
+  const [log, setLog] = useState(problems);
+  const installed = matchMedia('(display-mode: standalone)').matches || !!(navigator as { standalone?: boolean }).standalone;
   const [arts, setArts] = useState<Artwork[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
   const [books, setBooks] = useState<{ id: string; title: string }[]>([]);
@@ -90,7 +93,9 @@ function Panel() {
   };
   const share = async () => {
     if (!ready) return;
-    setNote(outcomeText[await saveFile(ready.name, ready.blob)]);
+    const outcome = await saveFile(ready.name, ready.blob);
+    if (outcome === 'saved') update({ backedUpAt: Date.now() });
+    setNote(outcomeText[outcome]);
     setReady(null);
   };
   const restore = async (file?: File) => {
@@ -106,7 +111,8 @@ function Panel() {
     }
   };
 
-  const used = Math.floor(settings.usage.seconds / 60);
+  const [used, setUsed] = useState(() => Math.floor(usage.seconds / 60));
+  const safeAgo = settings.backedUpAt ? Math.floor((Date.now() - settings.backedUpAt) / 86_400_000) : -1;
 
   return (
     <div className="scroll px-4 pb-8">
@@ -119,7 +125,10 @@ function Panel() {
           <b>{{ idb: '✅ 이 기기에 자동으로 저장하고 있어요.', local: '✅ 이 기기의 예비 저장소에 저장하고 있어요. 공간이 작아요.', memory: '⚠️ 지금은 저장이 안 돼요.' }[repo.storage]}</b>
         </p>
         <p className="muted">지금 저장된 것: 그림 {arts.length}개, 펫 {pets.length}마리, 동화책 {books.length}권</p>
-        <p>다른 기기로 옮기고 싶을 때만 파일을 만드세요.</p>
+        {!installed && repo.persistent && (
+          <p className="note warn">지금은 브라우저에서 열려 있어요. 아이폰 Safari는 오래 열지 않은 사이트의 저장 내용을 지울 수 있어요. 공유 버튼 → "홈 화면에 추가"로 설치해 쓰면 더 안전해요. 설치한 앱은 저장 공간이 따로라서, 먼저 아래에서 파일을 만들어 앱에서 가져와 주세요.</p>
+        )}
+        <p>{safeAgo < 0 ? '아직 파일로 보관한 적이 없어요.' : safeAgo === 0 ? '오늘 파일로 보관했어요.' : `${safeAgo}일 전에 파일로 보관했어요.`} 다른 기기로 옮기거나, 소중한 그림을 따로 보관하고 싶을 때 파일을 만드세요.</p>
         {ready ? (
           <Btn onClick={() => void share()} label="② 파일 저장하기" show className="wide btn-on" />
         ) : (
@@ -139,6 +148,7 @@ function Panel() {
         <h2>소리와 음성</h2>
         <label className="check"><input id="set-sfx" type="checkbox" checked={settings.sfx} onChange={(e) => update({ sfx: e.target.checked })} /> 효과음</label>
         <label className="check"><input id="set-voice" type="checkbox" checked={settings.voice} onChange={(e) => update({ voice: e.target.checked })} /> 음성 안내</label>
+        <label className="check"><input id="set-music" type="checkbox" checked={settings.music} onChange={(e) => update({ music: e.target.checked })} /> 배경음악</label>
         <label htmlFor="voice-rate">말하는 빠르기</label>
         <input id="voice-rate" type="range" min={0.6} max={1.3} step={0.05} value={settings.voiceRate} onChange={(e) => update({ voiceRate: Number(e.target.value) })} />
       </section>
@@ -151,7 +161,7 @@ function Panel() {
             <button key={m} type="button" className={`chip ${settings.dailyLimitMin === m ? 'chip-on' : ''}`} onClick={() => update({ dailyLimitMin: m })}>{m ? `하루 ${m}분` : '제한 없음'}</button>
           ))}
         </div>
-        <Btn onClick={() => update((s) => ({ usage: { ...s.usage, seconds: 0 } }))} label="오늘 시간 다시 세기" show className="wide mt-2" />
+        <Btn onClick={() => { usage.reset(); setUsed(0); }} label="오늘 시간 다시 세기" show className="wide mt-2" />
       </section>
 
       <section className="panel">
@@ -190,8 +200,20 @@ function Panel() {
         </section>
 
       <section className="panel">
+        <h2>문제 기록</h2>
+        {log.length === 0 ? <p className="muted">기록된 문제가 없어요.</p> : (
+          <>
+            <p className="muted">이 기기에만 남아 있어요. 고칠 때 이 내용을 복사해 보여 주세요.</p>
+            <pre className="problems">{log.map((p) => `${new Date(p.at).toLocaleString('ko-KR')} [${p.where || '시작'}]\n${p.message}`).join('\n\n')}</pre>
+            <button type="button" className="mini" onClick={() => { clearProblems(); setLog([]); }}>기록 지우기</button>
+          </>
+        )}
+        <p className="muted">앱 버전 {process.env.APP_VERSION}</p>
+      </section>
+
+      <section className="panel">
         <h2>개인정보</h2>
-        <p>그림, 별명, 펫은 이 기기의 브라우저에만 저장됩니다. 계정, 광고, 결제, 채팅이 없고 그림을 서버로 보내지 않습니다. 화면 글꼴만 Google Fonts에서 받습니다.</p>
+        <p>그림, 별명, 펫은 이 기기의 브라우저에만 저장됩니다. 계정, 광고, 결제, 채팅이 없고 그림을 서버로 보내지 않습니다. 글꼴까지 앱에 들어 있어 다른 회사 서버에 접속하지 않습니다.</p>
         <button type="button" className="mini danger" onClick={() => twice('all', async () => { await repo.clearAll(); await reloadSettings(); go({ name: 'home' }); })}>
           {confirm === 'all' ? '정말 모두 지울게요' : '모든 데이터 지우기'}
         </button>

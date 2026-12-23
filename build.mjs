@@ -23,7 +23,7 @@ const rawCss = compiler.build(candidates);
 
 const js = await build({
   entryPoints: ['src/main.tsx'], bundle: true, minify: true, format: 'iife', target: ['safari15'],
-  jsx: 'automatic', charset: 'utf8', write: false, define: { 'process.env.NODE_ENV': '"production"' },
+  jsx: 'automatic', charset: 'utf8', write: false, define: { 'process.env.APP_VERSION': JSON.stringify(JSON.parse(read('package.json')).version), 'process.env.NODE_ENV': '"production"' },
   nodePaths: (process.env.NODE_PATH ?? '').split(':').filter(Boolean),
 });
 const css = await build({ stdin: { contents: rawCss, loader: 'css' }, minify: true, target: ['safari15'], write: false, charset: 'utf8' });
@@ -37,6 +37,7 @@ for (const [dir, pwa] of [['dist', true], ['dist-web', false]]) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'app.js'), appJs);
   writeFileSync(join(dir, 'app.css'), appCss);
+  cpSync('public/fonts', join(dir, 'fonts'), { recursive: true });
   writeFileSync(
     join(dir, 'index.html'),
     pwa
@@ -46,7 +47,7 @@ for (const [dir, pwa] of [['dist', true], ['dist-web', false]]) {
   if (pwa) {
     cpSync('public/icons', join(dir, 'icons'), { recursive: true });
     cpSync('public/manifest.webmanifest', join(dir, 'manifest.webmanifest'));
-    const version = createHash('sha1').update(appJs + appCss + html).digest('hex').slice(0, 10);
+    const version = createHash('sha1').update(appJs + appCss + html + read('public/sw.js')).digest('hex').slice(0, 10);
     writeFileSync(join(dir, 'sw.js'), read('public/sw.js').replace('__VERSION__', version));
   }
 }

@@ -5,8 +5,11 @@ import { importBackup } from '../data/backup';
 import { useApp, type Route } from '../app/context';
 import { Icon, type IconName } from '../components/icons';
 import { PetView, type Mood } from '../components/PetView';
+import { RoomWindow } from '../components/RoomWindow';
 import { josa } from '../components/ui';
+import { partOfDay } from '../domain/ambience';
 import { growth } from '../domain/growth';
+import { suggest, type Idea } from '../domain/suggest';
 import type { Pet } from '../domain/types';
 import { sfx, unlockAudio } from '../services/audio';
 import { say } from '../services/speech';
@@ -69,8 +72,8 @@ export function HomeScreen() {
 
   return (
     <div className="screen home">
-      <section className="room">
-        <div className="window" aria-hidden="true"><i className="sun" /><i className="cloud c1" /><i className="cloud c2" /></div>
+      <section className={`room at-${partOfDay(new Date().getHours())}`}>
+        <RoomWindow />
         <div className="frames" aria-hidden="true"><i /><i /></div>
         <div className="floor" aria-hidden="true"><i className="rug" /></div>
         <div className="sign">
@@ -82,6 +85,7 @@ export function HomeScreen() {
         </button>
 
         {pet && <Wanderer pet={pet} />}
+        {pet && <Whisper pet={pet} onOpen={open} />}
         {pet === null && (
           <div className="empty">
             <button type="button" className="easel" onClick={() => open({ name: 'drawMenu' })} aria-label="그림 그려서 친구 만들기">
@@ -127,13 +131,17 @@ function Wanderer({ pet }: { pet: Pet }) {
   const [mood, setMood] = useState<Mood>('idle');
   const [bubble, setBubble] = useState('');
   const [size, setSize] = useState(160);
+  const [roomWidth, setRoomWidth] = useState(360);
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const excited = useRef(false);
 
   useEffect(() => {
     const room = ref.current!.parentElement!;
-    const measure = () => setSize(Math.round(Math.max(90, Math.min(240, room.clientHeight * 0.48, room.clientWidth * 0.55))));
+    const measure = () => {
+      setRoomWidth(room.clientWidth);
+      setSize(Math.round(Math.max(90, Math.min(240, room.clientHeight * 0.48, room.clientWidth * 0.55))));
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(room);
@@ -144,6 +152,8 @@ function Wanderer({ pet }: { pet: Pet }) {
         setMood('walk');
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setMood('idle'), 2400);
+      } else if (partOfDay(new Date().getHours()) === 'night' && Math.random() < 0.5) {
+        setMood('sleep'); // 밤에는 꾸벅꾸벅 좁니다.
       }
     }, 4200);
     return () => {
@@ -171,12 +181,55 @@ function Wanderer({ pet }: { pet: Pet }) {
   };
 
   return (
-    <div ref={ref} className="wanderer" style={{ left: `${x}%` }}>
+    <div ref={ref} className="wanderer" style={{ translate: `calc(${Math.round((roomWidth * x) / 100)}px - 50%) 0` }}>
       {bubble && <p className="speech">{bubble}</p>}
       <button type="button" onClick={tap} aria-label={`${pet.name} 쓰다듬기`}>
         <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(size * growth(pet).scale)} />
       </button>
       <span className="nametag">{pet.name}</span>
     </div>
+  );
+}
+
+let lastWhisper = -1e9;
+
+/** 펫이 가끔 하고 싶은 놀이를 속삭입니다. 누르면 바로 그 놀이로 갑니다. */
+function Whisper({ pet, onOpen }: { pet: Pet; onOpen: (r: Route) => void }) {
+  const { repo, settings } = useApp();
+  const [idea, setIdea] = useState<Idea | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const ids: ReturnType<typeof setTimeout>[] = [];
+    void Promise.all([repo.listArtworks(), repo.listBooks()]).then(([arts, books]) => {
+      if (!alive) return;
+      const first = (Math.random() * 20) | 0;
+      // 한 번 머무는 동안 세 번까지만, 조르지 않습니다.
+      [2500, 40_000, 90_000].forEach((at, i) => {
+        ids.push(setTimeout(() => {
+          if (performance.now() - lastWhisper < 35_000) return; // 홈에 자주 들러도 되풀이하지 않습니다.
+          lastWhisper = performance.now();
+          const next = suggest({ pet, artworks: arts.length, books: books.length, friends: settings.friends, hour: new Date().getHours() }, first + i);
+          setIdea(next);
+          say(next.text);
+        }, at));
+        ids.push(setTimeout(() => setIdea(null), at + 12_000));
+      });
+    });
+    return () => {
+      alive = false;
+      ids.forEach(clearTimeout);
+    };
+  }, [pet.id]);
+  if (!idea) return null;
+  const route: Route = {
+    draw: { name: 'drawMenu' as const }, care: { name: 'care' as const, petId: pet.id }, house: { name: 'house' as const },
+    dress: { name: 'dress' as const, petId: pet.id }, story: { name: 'storyNew' as const }, books: { name: 'books' as const },
+    world: { name: 'world' as const, world: idea.world ?? 'sea', petId: pet.id },
+  }[idea.to];
+  return (
+    <button type="button" className="whisper" aria-label={`${pet.name}의 생각: ${idea.text}`} onClick={() => onOpen(route)}>
+      <b>{idea.emoji}</b>
+      <span>{idea.text}</span>
+    </button>
   );
 }

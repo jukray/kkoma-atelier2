@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { Repository } from '../data/repository';
 import type { Settings } from '../domain/types';
+import type { UsageClock } from '../services/usage';
 
 export type Route =
   | { name: 'home' }
@@ -25,6 +26,7 @@ export type Route =
 
 export interface AppApi {
   repo: Repository;
+  usage: UsageClock;
   settings: Settings;
   update(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): void;
   reloadSettings(): Promise<void>;

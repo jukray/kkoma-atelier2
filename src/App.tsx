@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppContext, type Route } from './app/context';
+import { trackFor } from './app/soundtrack';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { setWhere } from './core/errors';
+import { music } from './services/music';
+import type { UsageClock } from './services/usage';
 import { Icon } from './components/icons';
 import type { Repository } from './data/repository';
 import type { Settings } from './domain/types';
@@ -18,10 +23,7 @@ import { Bookshelf, BookReader, StoryMaker } from './screens/StoryScreens';
 import { setSfxEnabled } from './services/audio';
 import { narrator } from './services/speech';
 
-const today = () => new Date().toLocaleDateString('sv-SE');
-const TICK = 5;
-
-export function App({ repo, initialSettings, initialRoute, onRoute }: { repo: Repository; initialSettings: Settings; initialRoute?: Route; onRoute?: (r: Route) => void }) {
+export function App({ repo, usage, initialSettings, initialRoute, onRoute }: { repo: Repository; usage: UsageClock; initialSettings: Settings; initialRoute?: Route; onRoute?: (r: Route) => void }) {
   const [route, setRoute] = useState<Route>(initialRoute ?? { name: 'home' });
   const [settings, setSettings] = useState(initialSettings);
   const [gate, setGate] = useState(false);
@@ -36,6 +38,7 @@ export function App({ repo, initialSettings, initialRoute, onRoute }: { repo: Re
 
   const go = useCallback((r: Route) => {
     narrator.stop();
+    setWhere(r.name);
     onRoute?.(r);
     setRoute(r);
   }, []);
@@ -57,16 +60,15 @@ export function App({ repo, initialSettings, initialRoute, onRoute }: { repo: Re
   setSfxEnabled(settings.sfx);
   narrator.enabled = settings.voice;
   narrator.rate = settings.voiceRate;
+  music.setEnabled(settings.music);
 
-  useEffect(() => {
-    const id = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      update((s) => ({ usage: { date: today(), seconds: (s.usage.date === today() ? s.usage.seconds : 0) + TICK } }));
-    }, TICK * 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const resting = settings.dailyLimitMin > 0 && settings.usage.date === today() && settings.usage.seconds >= settings.dailyLimitMin * 60 && route.name !== 'parent';
+  useEffect(() => usage.start(), []);
+  // 한도를 넘는 순간에만 다시 그립니다.
+  const over = useSyncExternalStore(usage.subscribe, () => settings.dailyLimitMin > 0 && usage.seconds >= settings.dailyLimitMin * 60);
+  const resting = over && route.name !== 'parent';
+  const track = resting ? 'night' : trackFor(route);
+  useEffect(() => music.play(track), [track]);
+  const api = useMemo(() => ({ repo, usage, settings, update, reloadSettings, go }), [settings]);
   const key = JSON.stringify(route);
 
   let screen;
@@ -93,7 +95,7 @@ export function App({ repo, initialSettings, initialRoute, onRoute }: { repo: Re
   }
 
   return (
-    <AppContext.Provider value={{ repo, settings, update, reloadSettings, go }}>
+    <AppContext.Provider value={api}>
       <main className="app">
         {(saveError || !repo.persistent) && (
           <button type="button" className="savewarn" onClick={() => setSaveError(false)}>
@@ -117,7 +119,7 @@ export function App({ repo, initialSettings, initialRoute, onRoute }: { repo: Re
             )}
           </div>
         ) : (
-          <div className="contents" key={key}>{screen}</div>
+          <ErrorBoundary key={key} onHome={() => go({ name: 'home' })}>{screen}</ErrorBoundary>
         )}
       </main>
     </AppContext.Provider>

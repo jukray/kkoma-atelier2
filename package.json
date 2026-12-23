@@ -1,14 +1,14 @@
 {
   "name": "kkoma-atelier",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "serve": "python3 -m http.server 4173 -d dist",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/unit.test.ts tests/unit-world.test.ts",
-    "test:e2e": "tsx tests/e2e.ts && tsx tests/e2e-world.ts && tsx tests/e2e-transfer.ts && tsx tests/e2e-save.ts"
+    "test": "tsx --test tests/unit.test.ts tests/unit-world.test.ts tests/unit-quality.test.ts",
+    "test:e2e": "tsx tests/e2e.ts && tsx tests/e2e-world.ts && tsx tests/e2e-transfer.ts && tsx tests/e2e-save.ts && tsx tests/e2e-quality.ts"
   },
   "dependencies": {
     "react": "19.2.8",

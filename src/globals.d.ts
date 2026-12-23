@@ -10,3 +10,6 @@ interface Window {
 }
 
 interface Window { __fail?: (e: unknown) => void }
+
+/** 빌드할 때 넣는 값 */
+declare const process: { env: { APP_VERSION: string } };

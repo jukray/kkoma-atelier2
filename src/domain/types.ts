@@ -1,4 +1,5 @@
 import type { WorldId } from '../content/worlds';
+import type { Skill } from './difficulty';
 // 도메인 타입. 좌표는 모두 1000 x 1000 논리 좌표계를 씁니다.
 export const LOGICAL = 1000;
 
@@ -136,19 +137,28 @@ export interface Book {
   pages: BookPage[];
 }
 
+export interface Usage {
+  date: string;
+  seconds: number;
+}
+
 export interface Settings {
   childName: string;
   sfx: boolean;
   voice: boolean;
   voiceRate: number;
   dailyLimitMin: number;
-  usage: { date: string; seconds: number };
+  music: boolean;
   recentColors: string[];
   activePetId?: string;
   inventory: string[];
   house: HouseState;
   /** 만난 친구 이름 */
   friends: string[];
+  /** 놀이별 난이도 */
+  skill: Skill;
+  /** 작업실 파일을 마지막으로 저장한 때 */
+  backedUpAt: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -157,11 +167,13 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: true,
   voiceRate: 0.95,
   dailyLimitMin: 0,
-  usage: { date: '', seconds: 0 },
+  music: true,
   recentColors: [],
   inventory: [],
   house: { theme: 0, light: 0, furniture: [{ id: 'bed', x: 22, y: 66 }, { id: 'sofa', x: 75, y: 62 }, { id: 'toybox', x: 76, y: 88 }, { id: 'lamp', x: 48, y: 48 }] },
   friends: [],
+  skill: {},
+  backedUpAt: 0,
 };
 
 export function newId(prefix: string): string {

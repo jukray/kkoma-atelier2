@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/context';
 import { DRINKS, FOOD_GROUPS, favoriteFood, type Food } from '../content/foods';
 import { Icon, type IconName } from '../components/icons';
+import { RoomWindow } from '../components/RoomWindow';
 import { PetView, type Mood } from '../components/PetView';
 import { Btn, Header, josa } from '../components/ui';
 import { careFor, restWhileAway } from '../domain/care';
@@ -290,7 +291,7 @@ export function CareScreen({ petId }: { petId: string }) {
       </div>
 
       <div ref={area} className="petarea" onPointerDown={onRubStart} onPointerMove={onRub} onPointerUp={onRubEnd} onPointerCancel={onRubEnd}>
-        <div className="window small" aria-hidden="true">{mode === 'sleeping' ? <><i className="moon" /><i className="star s1" /><i className="star s2" /></> : <><i className="sun" /><i className="cloud c1" /></>}</div>
+        <RoomWindow small asleep={mode === 'sleeping'} />
         <div className="floor" aria-hidden="true"><i className="rug" /></div>
         {mode === 'sleeping' && <div className="bed" style={{ width: size * 1.35, height: size * 0.34 }} aria-hidden="true" />}
         <div className="petspot">

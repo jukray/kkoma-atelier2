@@ -12,10 +12,29 @@ export function setSfxEnabled(v: boolean) {
 export function unlockAudio() {
   try {
     ctx ??= new (window.AudioContext || (window as any).webkitAudioContext)();
-    if (ctx.state === 'suspended') void ctx.resume();
+    // 아이폰은 전화나 화면 잠금 뒤에 'interrupted' 상태가 됩니다.
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   } catch {
     ctx = null;
   }
+}
+
+export const audioReady = () => ctx?.state === 'running';
+
+/** 놀이에서 쓰는 맑은 건반 소리 */
+export function note(freq: number) {
+  if (!enabled || !ctx) return;
+  tone(freq, 0, 0.5, 'triangle', 0.16);
+  tone(freq * 2, 0, 0.3, 'sine', 0.04);
+}
+
+/** 앱을 내려 두면 소리를 멈추고, 돌아오면 이어서 냅니다. */
+export function followVisibility() {
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.visibilityState === 'hidden') void ctx.suspend().catch(() => {});
+    else void ctx.resume().catch(() => {});
+  });
 }
 
 /** 사용자가 터치한 뒤에 만들어진 오디오 장치 */

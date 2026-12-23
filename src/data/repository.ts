@@ -1,6 +1,6 @@
 // 저장소 인터페이스. 화면은 이 인터페이스만 사용합니다.
 // Supabase를 연결할 때는 같은 인터페이스를 구현해 createRepository에서 바꿉니다.
-import { DEFAULT_SETTINGS, type Artwork, type Book, type Pet, type Settings } from '../domain/types';
+import { DEFAULT_SETTINGS, type Artwork, type Book, type Pet, type Settings, type Usage } from '../domain/types';
 
 export type StoreName = 'artworks' | 'images' | 'pets' | 'kv';
 
@@ -80,6 +80,11 @@ export class Repository {
   async getSettings(): Promise<Settings> {
     return { ...DEFAULT_SETTINGS, ...(await this.kv.get<Settings>('kv', 'settings')) };
   }
+  /** 예전 버전은 이용 시간을 설정 안에 두었습니다. */
+  async getUsage(): Promise<Usage> {
+    return (await this.kv.get<Usage>('kv', 'usage')) ?? (await this.kv.get<{ usage?: Usage }>('kv', 'settings'))?.usage ?? { date: '', seconds: 0 };
+  }
+  saveUsage(u: Usage) { return this.kv.put('kv', 'usage', u); }
   saveSettings(s: Settings) { return this.kv.put('kv', 'settings', s); }
 
   async clearAll() {

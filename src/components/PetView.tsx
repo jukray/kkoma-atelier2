@@ -1,6 +1,7 @@
 // 아이의 그림(스프라이트)을 가로 띠로 나눠 살랑거리게 하고, 표정을 덧그립니다.
 import { useEffect, useRef } from 'react';
 import { itemById } from '../content/items';
+import { animate, pointer } from '../core/ticker';
 import { INK } from '../content/palettes';
 import type { FaceSpec } from '../domain/types';
 
@@ -56,6 +57,34 @@ function motion(mood: Mood, t: number) {
   return m;
 }
 
+type Motion = ReturnType<typeof motion>;
+const CALM: ReadonlySet<Mood> = new Set<Mood>(['idle', 'sleep']);
+const BLEND = 0.28; // 동작이 바뀔 때 이어 붙이는 시간(초)
+
+function mix(a: Motion, b: Motion, k: number): Motion {
+  const m = { ...b };
+  for (const key of ['dx', 'lift', 'rot', 'sx', 'sy'] as const) m[key] = a[key] + (b[key] - a[key]) * k;
+  return m;
+}
+
+/** 그림을 화면 크기에 맞춰 한 번만 줄여 두면, 매 프레임 큰 그림을 줄이지 않아도 됩니다. */
+function fit(img: HTMLImageElement, w: number, h: number) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+const paths = new Map<string, Path2D>();
+const pathOf = (d: string) => {
+  let p = paths.get(d);
+  if (!p) paths.set(d, (p = new Path2D(d)));
+  return p;
+};
+
 export function PetView({ sprite, face, mood = 'idle', size, className, outfit }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const moodRef = useRef(mood);
@@ -72,49 +101,80 @@ export function PetView({ sprite, face, mood = 'idle', size, className, outfit }
     canvas.height = Math.round(H * dpr);
     const g = canvas.getContext('2d')!;
     const img = new Image();
-    let raf = 0;
     let alive = true;
+    let stop = () => {};
     const offset = Math.random() * 5;
+    let mood0 = moodRef.current;
+    let from = mood0;
+    let changed = -10;
+    let look: [number, number] = [0, 0];
 
-    const frame = (now: number) => {
+    img.onload = () => {
       if (!alive) return;
-      const t = now / 1000 + offset;
-      const md = moodRef.current;
-      const m = motion(md, t);
       const k = size / Math.max(img.width, img.height);
       const w = img.width * k;
       const h = img.height * k;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, W, H);
-
-      const base = H - size * 0.08;
-      g.fillStyle = 'rgba(61,51,86,0.16)';
-      g.beginPath();
-      g.ellipse(W / 2 + m.dx * size, base, w * 0.4 * (1 - m.lift), size * 0.035, 0, 0, Math.PI * 2);
-      g.fill();
-
-      g.translate(W / 2 + m.dx * size, base - m.lift * size);
-      g.rotate(m.rot);
-      g.scale(m.sx, m.sy);
-
-      drawOutfit(g, outfitRef.current, face, w, h, true);
+      const pic = fit(img, w * dpr, h * dpr);
       const N = 24;
-      const wobble = (v: number) => Math.sin(t * m.speed + v * 7) * m.wob * size * (1 - v);
-      for (let i = 0; i < N; i++) {
-        const v = i / N;
-        g.drawImage(img, 0, (i * img.height) / N, img.width, img.height / N + 1, -w / 2 + wobble(v), -h + v * h, w, h / N + 0.8);
-      }
-      drawFace(g, face, md, t, w, h, wobble);
-      drawOutfit(g, outfitRef.current, face, w, h, false);
-      raf = requestAnimationFrame(frame);
-    };
-    img.onload = () => {
-      if (alive) raf = requestAnimationFrame(frame);
+
+      const frame = (now: number) => {
+        const t = now / 1000 + offset;
+        const md = moodRef.current;
+        if (md !== mood0) {
+          from = mood0;
+          mood0 = md;
+          changed = t;
+        }
+        const since = t - changed;
+        const blend = Math.min(1, since / BLEND);
+        const ease = blend * blend * (3 - 2 * blend);
+        const now1 = motion(md, t);
+        const old = motion(from, t);
+        const m = blend < 1 ? mix(old, now1, ease) : now1;
+        // 동작이 바뀌는 순간 몸이 말랑하게 눌렸다 돌아옵니다.
+        const spring = since < 1 ? Math.exp(-6 * since) * Math.sin(20 * since) * 0.09 : 0;
+        m.sy *= 1 - spring;
+        m.sx *= 1 + spring * 0.8;
+
+        // 손가락이 닿은 쪽을 잠깐 바라봅니다.
+        let aim: [number, number] = [Math.sin(t * 0.7) * 0.22, 0];
+        if (now - pointer.at < 2500) {
+          const r = canvas.getBoundingClientRect();
+          const dx = pointer.x - (r.left + r.width / 2);
+          const dy = pointer.y - (r.top + r.height * 0.45);
+          const d = Math.hypot(dx, dy) || 1;
+          const reach = Math.min(1, d / 60) * 0.42;
+          aim = [(dx / d) * reach, (dy / d) * reach];
+        }
+        look = [look[0] + (aim[0] - look[0]) * 0.16, look[1] + (aim[1] - look[1]) * 0.16];
+
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, W, H);
+        const base = H - size * 0.08;
+        g.fillStyle = 'rgba(61,51,86,0.16)';
+        g.beginPath();
+        g.ellipse(W / 2 + m.dx * size, base, w * 0.4 * (1 - m.lift), size * 0.035, 0, 0, Math.PI * 2);
+        g.fill();
+        g.translate(W / 2 + m.dx * size, base - m.lift * size);
+        g.rotate(m.rot);
+        g.scale(m.sx, m.sy);
+
+        drawOutfit(g, outfitRef.current, face, w, h, true);
+        const wave = (q: Motion, v: number) => Math.sin(t * q.speed + v * 7) * q.wob * size * (1 - v);
+        const wobble = (v: number) => (blend < 1 ? wave(old, v) * (1 - ease) + wave(now1, v) * ease : wave(now1, v));
+        for (let i = 0; i < N; i++) {
+          const v = i / N;
+          g.drawImage(pic, 0, v * pic.height, pic.width, Math.min(pic.height / N + 1, pic.height * (1 - v)), -w / 2 + wobble(v), -h + v * h, w, h / N + 0.8);
+        }
+        drawFace(g, face, md, t, w, h, wobble, look);
+        drawOutfit(g, outfitRef.current, face, w, h, false);
+      };
+      stop = animate(canvas, frame, () => (CALM.has(moodRef.current) && performance.now() / 1000 + offset - changed > 1 ? 30 : 60));
     };
     img.src = sprite;
     return () => {
       alive = false;
-      cancelAnimationFrame(raf);
+      stop();
     };
   }, [sprite, face, size]);
 
@@ -140,7 +200,7 @@ function drawOutfit(g: CanvasRenderingContext2D, outfit: Record<string, string> 
     g.lineWidth = 3.5;
     g.strokeStyle = INK;
     for (const [d, fill] of item.layers) {
-      const path = new Path2D(d);
+      const path = pathOf(d);
       if (fill !== 'none') {
         g.fillStyle = fill;
         g.fill(path);
@@ -160,7 +220,7 @@ function drawOutfit(g: CanvasRenderingContext2D, outfit: Record<string, string> 
 
 function drawFace(
   g: CanvasRenderingContext2D, face: FaceSpec, mood: Mood, t: number,
-  w: number, h: number, wobble: (v: number) => number,
+  w: number, h: number, wobble: (v: number) => number, look: [number, number],
 ) {
   const r = face.r * w;
   const eyes = [face.left, face.right].map(([u, v]) => [-w / 2 + u * w + wobble(v), -h + v * h] as const);
@@ -184,14 +244,15 @@ function drawFace(
       g.arc(x, y, r * 1.25, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-      const look = Math.sin(t * 0.7) * r * 0.22;
+      const px = x + look[0] * r;
+      const py = y + r * 0.08 + look[1] * r;
       g.fillStyle = INK;
       g.beginPath();
-      g.arc(x + look, y + r * 0.12, r * 0.72, 0, Math.PI * 2);
+      g.arc(px, py, r * 0.72, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = '#fff';
       g.beginPath();
-      g.arc(x + look + r * 0.24, y - r * 0.18, r * 0.26, 0, Math.PI * 2);
+      g.arc(px + r * 0.24, py - r * 0.3, r * 0.26, 0, Math.PI * 2);
       g.fill();
       return;
     }

@@ -7,7 +7,10 @@ import { Scene } from '../components/Scene';
 import { Btn, Confetti, Header } from '../components/ui';
 import { itemById, nextReward } from '../content/items';
 import { WORLDS, worldById, type GameId, type World, type WorldId } from '../content/worlds';
+import { levelOf, nextLevel } from '../domain/difficulty';
 import { growth } from '../domain/growth';
+import { GameDialog } from '../games';
+import { shuffle } from '../games/util';
 import type { Pet } from '../domain/types';
 import { sfx, unlockAudio } from '../services/audio';
 import { say } from '../services/speech';
@@ -57,7 +60,7 @@ const hide = (spots: World['spots']) => {
 const WANTS: [string, string][] = [['🍎', '사과'], ['🌸', '꽃'], ['🎈', '풍선'], ['⚽', '공'], ['🎁', '선물'], ['🍪', '쿠키'], ['📕', '책'], ['🧸', '곰 인형'], ['🔔', '종'], ['🍌', '바나나']];
 
 export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: string }) {
-  const { repo, update, go } = useApp();
+  const { repo, settings, update, go } = useApp();
   const world = worldById(worldId);
   const [pet, setPet] = useState<Pet | null>(null);
   const [spot, setSpot] = useState(0);
@@ -174,6 +177,16 @@ export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: strin
     if (helped.current.size % 2 === 0) later(1200, give);
   };
 
+  const finishGame = (mistakes: number) => {
+    const played = game!;
+    setGame(null);
+    update((st) => ({ skill: { ...st.skill, [played]: nextLevel(levelOf(st.skill, played), mistakes) } }));
+    give();
+    setMood('happy');
+    talk('정말 재미있었어!');
+    later(2200, () => setMood('idle'));
+  };
+
   const travel = (d: number) => {
     unlockAudio();
     sfx('pop');
@@ -237,7 +250,7 @@ export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: strin
         )}
       </div>
 
-      {game && <Game id={game} world={world} onClose={() => setGame(null)} onWin={() => { setGame(null); give(); setMood('happy'); talk('정말 재미있었어!'); later(2200, () => setMood('idle')); }} />}
+      {game && <GameDialog id={game} world={world} level={levelOf(settings.skill, game)} onClose={() => setGame(null)} onDone={finishGame} />}
 
       {reward && (
         <div className="scrim center" role="dialog" aria-label="새 물건">
@@ -251,240 +264,5 @@ export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: strin
         </div>
       )}
     </div>
-  );
-}
-
-const shuffle = <T,>(a: T[]) => {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = (Math.random() * (i + 1)) | 0;
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-};
-
-function Game({ id, world, onWin, onClose }: { id: GameId; world: World; onWin: () => void; onClose: () => void }) {
-  const [title, help] = {
-    pairs: ['같은 그림 찾기', '똑같은 그림 두 개를 찾아 보세요'],
-    catch: [`${world.treasure.name} 모으기`, '둥실둥실 떠다니는 것을 눌러 주세요'],
-    dig: ['살살 파 보기', '손가락으로 문질러 보물을 찾아요'],
-    count: ['몇 개일까', '모두 몇 개인지 세어 보세요'],
-    shadow: ['그림자 맞추기', '그림자의 주인을 찾아 보세요'],
-    melody: ['따라 누르기', '반짝이는 순서대로 눌러 보세요'],
-  }[id];
-  useEffect(() => say(help!), []);
-  return (
-    <div className="scrim center" role="dialog" aria-label={title}>
-      <div className="gamebox">
-        <div className="row">
-          <h2 className="title flex-1">{title}</h2>
-          <Btn onClick={onClose} icon="close" label="그만하기" className="h-11 w-11" size={22} />
-        </div>
-        {id === 'pairs' && <Pairs world={world} onWin={onWin} />}
-        {id === 'catch' && <Catch world={world} onWin={onWin} />}
-        {id === 'dig' && <Dig world={world} onWin={onWin} />}
-        {id === 'count' && <Count world={world} onWin={onWin} />}
-        {id === 'shadow' && <Shadow world={world} onWin={onWin} />}
-        {id === 'melody' && <Melody onWin={onWin} />}
-      </div>
-    </div>
-  );
-}
-
-function Pairs({ world, onWin }: { world: World; onWin: () => void }) {
-  const [cards] = useState(() => shuffle([world.treasure.emoji, ...world.spots.slice(0, 2).map((s) => s.friend.emoji)].flatMap((e) => [e, e])));
-  const [open, setOpen] = useState<number[]>([]);
-  const [done, setDone] = useState<number[]>([]);
-  const flip = (i: number) => {
-    if (open.length === 2 || open.includes(i) || done.includes(i)) return;
-    sfx('tap');
-    const next = [...open, i];
-    setOpen(next);
-    if (next.length < 2) return;
-    const same = cards[next[0]!] === cards[next[1]!];
-    setTimeout(() => {
-      setOpen([]);
-      if (!same) return;
-      sfx('sparkle');
-      setDone((d) => {
-        const all = [...d, ...next];
-        if (all.length === cards.length) setTimeout(onWin, 500);
-        return all;
-      });
-    }, same ? 450 : 1100);
-  };
-  return (
-    <div className="pairs">
-      {cards.map((c, i) => {
-        const up = open.includes(i) || done.includes(i);
-        return (
-          <button key={i} type="button" className={`paircard ${up ? 'up' : ''}`} data-face={c} aria-label={up ? c : '뒤집힌 카드'} onClick={() => flip(i)}>
-            {up ? c : '❓'}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function Catch({ world, onWin }: { world: World; onWin: () => void }) {
-  const [caught, setCaught] = useState<number[]>([]);
-  const total = 8;
-  const tap = (i: number) => {
-    if (caught.includes(i)) return;
-    sfx('pop');
-    const next = [...caught, i];
-    setCaught(next);
-    if (next.length === total) setTimeout(onWin, 600);
-  };
-  return (
-    <>
-      <div className="catcharea">
-        {Array.from({ length: total }, (_, i) =>
-          caught.includes(i) ? null : (
-            <button key={i} type="button" className="floater" aria-label={`${world.treasure.name} 잡기`} style={{ left: `${8 + ((i * 31) % 76)}%`, top: `${8 + ((i * 47) % 72)}%`, animationDelay: `${-i * 0.7}s` }} onPointerDown={() => tap(i)} onClick={() => tap(i)}>
-              {world.treasure.emoji}
-            </button>
-          ),
-        )}
-      </div>
-      <p className="hint">{world.treasure.emoji.repeat(caught.length) || '눌러 보세요'}</p>
-    </>
-  );
-}
-
-function Dig({ world, onWin }: { world: World; onWin: () => void }) {
-  const [cleared, setCleared] = useState<number[]>([]);
-  const won = useRef(false);
-  const N = 36;
-  const dig = (x: number, y: number) => {
-    const el = document.elementFromPoint(x, y) as HTMLElement | null;
-    const i = el?.dataset.cell;
-    if (i === undefined) return;
-    setCleared((c) => {
-      if (c.includes(+i)) return c;
-      if (c.length % 3 === 0) sfx('bubble');
-      const next = [...c, +i];
-      if (next.length >= N * 0.7 && !won.current) {
-        won.current = true;
-        setTimeout(onWin, 700);
-      }
-      return next;
-    });
-  };
-  return (
-    <div className="digarea" onPointerDown={(e) => { e.currentTarget.releasePointerCapture?.(e.pointerId); dig(e.clientX, e.clientY); }} onPointerMove={(e) => dig(e.clientX, e.clientY)}>
-      <span className="prize">🎁{world.treasure.emoji}</span>
-      <div className="sand">
-        {Array.from({ length: N }, (_, i) => <i key={i} data-cell={i} className={cleared.includes(i) ? 'gone' : ''} />)}
-      </div>
-    </div>
-  );
-}
-
-function Count({ world, onWin }: { world: World; onWin: () => void }) {
-  const make = () => {
-    const n = 2 + ((Math.random() * 5) | 0);
-    const choices = shuffle([n, n + 1, n > 2 ? n - 1 : n + 2]);
-    return { n, choices };
-  };
-  const [round, setRound] = useState(0);
-  const [q, setQ] = useState(make);
-  const [shake, setShake] = useState(false);
-  const pick = (v: number) => {
-    if (v !== q.n) {
-      sfx('boing');
-      say('다시 한 번 세어 볼까?');
-      setShake(true);
-      return setTimeout(() => setShake(false), 500);
-    }
-    sfx('sparkle');
-    say(`맞았어, ${['', '한 개', '두 개', '세 개', '네 개', '다섯 개', '여섯 개', '일곱 개'][v]!}!`);
-    if (round >= 2) return setTimeout(onWin, 800);
-    setRound(round + 1);
-    setQ(make());
-  };
-  return (
-    <>
-      <div className={`countbox ${shake ? 'shake' : ''}`}>{Array.from({ length: q.n }, (_, i) => <span key={i}>{world.treasure.emoji}</span>)}</div>
-      <div className="choices3">
-        {q.choices.map((v) => <button key={v} type="button" className="numbtn" data-ok={v === q.n} onClick={() => pick(v)}>{v}</button>)}
-      </div>
-    </>
-  );
-}
-
-function Shadow({ world, onWin }: { world: World; onWin: () => void }) {
-  const pool = [...new Set(world.spots.flatMap((s) => [s.friend.emoji, ...s.things.map((t) => t.emoji)]))];
-  const make = () => {
-    const choices = shuffle([...pool]).slice(0, 3);
-    return { choices, target: choices[(Math.random() * 3) | 0]! };
-  };
-  const [round, setRound] = useState(0);
-  const [q, setQ] = useState(make);
-  const pick = (e: string) => {
-    if (e !== q.target) {
-      sfx('boing');
-      return say('모양을 잘 보고 다시 골라 볼까?');
-    }
-    sfx('sparkle');
-    say('딩동댕!');
-    if (round >= 2) return setTimeout(onWin, 800);
-    setRound(round + 1);
-    setQ(make());
-  };
-  return (
-    <>
-      <div className="shadowbox"><span>{q.target}</span></div>
-      <div className="choices3">
-        {q.choices.map((e) => <button key={e} type="button" className="numbtn" data-ok={e === q.target} onClick={() => pick(e)}>{e}</button>)}
-      </div>
-    </>
-  );
-}
-
-const PADS = [['#ff7a6b', '🔴', 523], ['#ffd95a', '🟡', 659], ['#6fce8d', '🟢', 784], ['#69b8f5', '🔵', 988]] as const;
-
-function Melody({ onWin }: { onWin: () => void }) {
-  const [seq, setSeq] = useState(() => [(Math.random() * 4) | 0, (Math.random() * 4) | 0]);
-  const [lit, setLit] = useState(-1);
-  const [step, setStep] = useState(0);
-  const [showing, setShowing] = useState(true);
-  const [replay, setReplay] = useState(0);
-  useEffect(() => {
-    setShowing(true);
-    setStep(0);
-    const ids = seq.map((pad, i) => [
-      setTimeout(() => { setLit(pad); sfx(pad % 2 ? 'pop' : 'tap'); }, 700 + i * 750),
-      setTimeout(() => setLit(-1), 700 + i * 750 + 450),
-    ]).flat();
-    ids.push(setTimeout(() => setShowing(false), 700 + seq.length * 750));
-    return () => ids.forEach(clearTimeout);
-  }, [seq, replay]);
-  const press = (i: number) => {
-    if (showing) return;
-    setLit(i);
-    setTimeout(() => setLit(-1), 220);
-    sfx(i % 2 ? 'pop' : 'tap');
-    if (seq[step] !== i) {
-      say('한 번 더 보여 줄게');
-      setShowing(true);
-      return setTimeout(() => setReplay((n) => n + 1), 700);
-    }
-    if (step + 1 < seq.length) return setStep(step + 1);
-    sfx('sparkle');
-    setShowing(true);
-    if (seq.length >= 4) return setTimeout(onWin, 700);
-    say('잘했어! 하나 더');
-    setTimeout(() => setSeq([...seq, (Math.random() * 4) | 0]), 900);
-  };
-  return (
-    <>
-      <p className="hint">{showing ? '잘 보세요' : '이제 눌러 보세요'}</p>
-      <div className="pads" data-seq={seq.join('')} data-ready={!showing}>
-        {PADS.map(([color, mark], i) => (
-          <button key={mark} type="button" className={`pad ${lit === i ? 'lit' : ''}`} style={{ background: color }} aria-label={`${i + 1}번 버튼`} onClick={() => press(i)}>{mark}</button>
-        ))}
-      </div>
-    </>
   );
 }

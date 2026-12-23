@@ -104,7 +104,8 @@ async function main() {
         if (await page.locator('.paircard').count()) {
           const faces: string[] = [];
           const cards = page.locator('.paircard');
-          for (let i = 0; i < 6; i += 2) {
+          const n = await cards.count();
+          for (let i = 0; i < n; i += 2) {
             for (const j of [i, i + 1]) {
               await cards.nth(j).tap();
               await wait(120);
@@ -113,6 +114,7 @@ async function main() {
             await wait(1200);
           }
           for (const f of new Set(faces)) {
+            if ((await page.locator('.paircard:not(.up)').count()) === 0) break;
             const [a, b] = faces.map((v, i) => (v === f ? i : -1)).filter((i) => i >= 0);
             if ((await cards.nth(a!).getAttribute('class'))!.includes('up')) continue;
             await cards.nth(a!).tap();
@@ -121,24 +123,33 @@ async function main() {
             await wait(700);
           }
         } else if (await page.locator('.floater').count()) {
-          for (let i = 0; i < 8; i++) {
+          while (await page.locator('.floater').count()) {
             await page.locator('.floater').first().dispatchEvent('click');
             await wait(100);
           }
         } else if (await page.locator('.numbtn').count()) {
           for (let i = 0; i < 3; i++) {
+            if (i === 0) {
+              const thing = page.locator('.countbox button').first();
+              if (await thing.count()) {
+                await thing.tap({ force: true });
+                assert.equal(await page.locator('.counted').count(), 1, '누른 그림에 숫자가 붙어야 함');
+              }
+            }
             await page.locator('.numbtn[data-ok="true"]').tap({ force: true });
-            await wait(400);
+            await wait(1200);
           }
         } else if (await page.locator('.pads').count()) {
-          for (let round = 0; round < 3; round++) {
-            await page.locator('.pads[data-ready="true"]').waitFor();
+          while (await page.locator('.pads').count()) {
+            if ((await page.locator('.pads').getAttribute('data-ready')) !== 'true') {
+              await wait(100);
+              continue;
+            }
             const seq = (await page.locator('.pads').getAttribute('data-seq'))!;
             for (const d of seq) {
               await page.locator('.pad').nth(+d).tap({ force: true });
-              await wait(300);
+              await wait(260);
             }
-            await wait(600);
           }
         } else {
           const r = (await page.locator('.digarea').boundingBox())!;

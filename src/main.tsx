@@ -2,15 +2,23 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import type { Route } from './app/context';
 import { createRepository } from './data/idb';
-import { unlockAudio } from './services/audio';
+import { recordProblem, watchProblems } from './core/errors';
+import { watchUpdates } from './core/updates';
+import { followVisibility, unlockAudio } from './services/audio';
+import { UsageClock } from './services/usage';
+
+let current: Route = { name: 'home' };
+watchProblems();
+followVisibility();
 
 async function start(initialRoute?: Route) {
   const repo = await createRepository();
   const settings = await repo.getSettings();
-  let route = initialRoute;
-  window.claude?.hot?.snapshot(() => ({ route }));
-  createRoot(document.getElementById('root')!, { onUncaughtError: (e) => window.__fail?.(e) }).render(
-    <App repo={repo} initialSettings={settings} initialRoute={initialRoute} onRoute={(r) => (route = r)} />,
+  const usage = await UsageClock.open(repo);
+  current = initialRoute ?? current;
+  window.claude?.hot?.snapshot(() => ({ route: current }));
+  createRoot(document.getElementById('root')!, { onUncaughtError: (e) => { recordProblem(e); window.__fail?.(e); } }).render(
+    <App repo={repo} usage={usage} initialSettings={settings} initialRoute={initialRoute} onRoute={(r) => (current = r)} />,
   );
 }
 
@@ -33,5 +41,5 @@ document.addEventListener(
 
 // PWA: HTTPS로 호스팅한 빌드에서만 서비스 워커를 켭니다.
 if (document.documentElement.dataset.pwa && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  window.addEventListener('load', () => watchUpdates(() => current.name === 'home'));
 }

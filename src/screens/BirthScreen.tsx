@@ -1,4 +1,5 @@
 // 그림이 펫으로 태어나는 과정: 눈 알려주기 → 마법 → 이름
+import { uiScale } from '../components/useUi';
 import { useEffect, useRef, useState } from 'react';
 import { loadEngine, newPet } from '../app/artworks';
 import { useApp } from '../app/context';
@@ -109,7 +110,7 @@ export function BirthScreen({ artworkId }: { artworkId: string }) {
             <div
               ref={box}
               className="eyebox"
-              style={{ aspectRatio: String(ratio), width: `min(86vw, ${Math.round(48 * ratio)}dvh, 420px)` }}
+              style={{ aspectRatio: String(ratio), width: `min(86vw, ${Math.round(48 * ratio)}dvh, 26.25rem)` }}
               onPointerDown={(e) => {
                 const p = at(e);
                 const d = eyes.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1]));
@@ -156,7 +157,7 @@ export function BirthScreen({ artworkId }: { artworkId: string }) {
         <>
           <Confetti count={40} />
           <div className="scroll center-col">
-            <PetView sprite={data.url} face={face} mood="happy" size={Math.min(230, window.innerWidth * 0.55)} />
+            <PetView sprite={data.url} face={face} mood="happy" size={Math.min(230 * uiScale(), window.innerWidth * 0.55)} />
             <p className="hint">이름이 뭐예요?</p>
             <input id="pet-name" className="nameinput" value={name} maxLength={12} aria-label="펫 이름" onChange={(e) => setName(e.target.value)} />
           </div>

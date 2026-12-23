@@ -1,4 +1,5 @@
 // 모험: 경쟁·점수·실패 없이 돌아다니며 발견합니다.
+import { useUi } from '../components/useUi';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/context';
 import { ItemArt } from '../components/ItemArt';
@@ -60,6 +61,7 @@ const hide = (spots: World['spots']) => {
 const WANTS: [string, string][] = [['🍎', '사과'], ['🌸', '꽃'], ['🎈', '풍선'], ['⚽', '공'], ['🎁', '선물'], ['🍪', '쿠키'], ['📕', '책'], ['🧸', '곰 인형'], ['🔔', '종'], ['🍌', '바나나']];
 
 export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: string }) {
+  const ui = useUi();
   const { repo, settings, update, go } = useApp();
   const world = worldById(worldId);
   const [pet, setPet] = useState<Pet | null>(null);
@@ -223,7 +225,7 @@ export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: strin
         {pet && (
           <div key={`pet-${spot}`} className={`traveler ${move}`}>
             {bubble && <p className="speech">{bubble}</p>}
-            <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(130 * growth(pet).scale)} />
+            <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={ui((ui(100) > 100 ? 180 : 130) * growth(pet).scale)} />
           </div>
         )}
         {quest && (

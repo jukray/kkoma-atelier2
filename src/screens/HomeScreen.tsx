@@ -1,4 +1,5 @@
 // 홈: 아틀리에 방에서 펫이 돌아다닙니다.
+import { uiScale } from '../components/useUi';
 import { useEffect, useRef, useState } from 'react';
 import { createSamplePet } from '../app/artworks';
 import { importBackup } from '../data/backup';
@@ -128,6 +129,7 @@ export function HomeScreen() {
 
 function Wanderer({ pet }: { pet: Pet }) {
   const [x, setX] = useState(50);
+  const [walked, setWalked] = useState(false); // 처음 자리를 잡을 때는 미끄러지지 않게
   const [mood, setMood] = useState<Mood>('idle');
   const [bubble, setBubble] = useState('');
   const [size, setSize] = useState(160);
@@ -140,7 +142,7 @@ function Wanderer({ pet }: { pet: Pet }) {
     const room = ref.current!.parentElement!;
     const measure = () => {
       setRoomWidth(room.clientWidth);
-      setSize(Math.round(Math.max(90, Math.min(240, room.clientHeight * 0.48, room.clientWidth * 0.55))));
+      setSize(Math.round(Math.max(90, Math.min(280 * uiScale(), room.clientHeight * (uiScale() > 1 ? 0.56 : 0.48), room.clientWidth * 0.55))));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -148,6 +150,7 @@ function Wanderer({ pet }: { pet: Pet }) {
     const wander = setInterval(() => {
       if (excited.current) return;
       if (Math.random() < 0.6) {
+        setWalked(true);
         setX(25 + Math.random() * 50);
         setMood('walk');
         clearTimeout(timer.current);
@@ -180,8 +183,12 @@ function Wanderer({ pet }: { pet: Pet }) {
     }, 2200);
   };
 
+  // 큰 펫도 방 밖으로 나가지 않게 합니다.
+  const half = Math.min(roomWidth / 2, size * growth(pet).scale * 0.65);
+  const at = Math.round(Math.max(half, Math.min(roomWidth - half, (roomWidth * x) / 100)));
+
   return (
-    <div ref={ref} className="wanderer" style={{ translate: `calc(${Math.round((roomWidth * x) / 100)}px - 50%) 0` }}>
+    <div ref={ref} className="wanderer" style={{ translate: `calc(${at}px - 50%) 0`, transition: walked ? undefined : 'none' }}>
       {bubble && <p className="speech">{bubble}</p>}
       <button type="button" onClick={tap} aria-label={`${pet.name} 쓰다듬기`}>
         <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(size * growth(pet).scale)} />

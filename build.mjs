@@ -19,7 +19,10 @@ const compiler = await compile(read('src/styles.css'), {
     return { path, base: dirname(path), content: read(path) };
   },
 });
-const rawCss = compiler.build(candidates);
+// 크기를 모두 rem으로 바꿔 화면이 넓은 기기에서 한꺼번에 키웁니다. 화면 조건과 기준 글자 크기는 px 그대로 둡니다.
+const rawCss = compiler.build(candidates).split('\n')
+  .map((line) => (/@media|@container|html \{|font-size: clamp\((18|20)px/.test(line) ? line : line.replace(/(?<![\w#.])(\d*\.?\d+)px\b/g, (_, n) => `${+(n / 16).toFixed(4)}rem`)))
+  .join('\n');
 
 const js = await build({
   entryPoints: ['src/main.tsx'], bundle: true, minify: true, format: 'iife', target: ['safari15'],

@@ -1,4 +1,5 @@
 // 펫 돌보기: 밥, 물, 씻기, 놀기, 잠, 쓰다듬기
+import { uiScale } from '../components/useUi';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/context';
 import { DRINKS, FOOD_GROUPS, favoriteFood, type Food } from '../content/foods';
@@ -76,7 +77,7 @@ export function CareScreen({ petId }: { petId: string }) {
   useEffect(() => {
     const el = area.current;
     if (!el) return;
-    const measure = () => setSize(Math.round(Math.max(110, Math.min(270, el.clientWidth * 0.62, el.clientHeight * 0.64))));
+    const measure = () => setSize(Math.round(Math.max(110, Math.min(270 * uiScale(), el.clientWidth * 0.62, el.clientHeight * 0.64))));
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -313,7 +314,7 @@ export function CareScreen({ petId }: { petId: string }) {
           </button>
         )}
         {parts.map((p) => (
-          <span key={p.id} className={`particle ${p.kind}`} style={{ left: `${p.x}%`, top: `${p.y}%`, width: p.s, height: p.s }} aria-hidden="true">
+          <span key={p.id} className={`particle ${p.kind}`} style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${p.s / 16}rem`, height: `${p.s / 16}rem` }} aria-hidden="true">
             {p.kind === 'heart' && <Icon name="heart" size={p.s} />}
             {p.kind === 'spark' && <Icon name="sparkle" size={p.s} />}
           </span>

@@ -207,16 +207,18 @@ function Studio({ art, engine, onBack }: { art: Artwork; engine: DrawingEngine; 
             <Btn onClick={() => setFree((f) => !f)} icon={free ? 'eye' : 'free'} label={free ? '밑그림 보기' : '자유 그리기'} show={free} active={free} className={free ? 'wide' : 'sq'} size={26} />
           </div>
         )}
+        <div className="penrows">
         <div className="row">
           {TOOLS.map((t) => (
             <Btn key={t.id} onClick={() => setSettings((s) => ({ ...s, tool: t.id }))} icon={t.id} label={t.label} show active={settings.tool === t.id} className="tool" size={30} />
           ))}
-          <Btn onClick={nextSize} label={SIZE_NAMES[sizeIndex]!} show className="tool"><i className="sizedot" style={{ width: 8 + sizeIndex * 8, height: 8 + sizeIndex * 8 }} /></Btn>
+          <Btn onClick={nextSize} label={SIZE_NAMES[sizeIndex]!} show className="tool"><i className="sizedot" style={{ width: `${0.5 + sizeIndex * 0.5}rem`, height: `${0.5 + sizeIndex * 0.5}rem` }} /></Btn>
         </div>
         <div className="row">
           {PEN_COLORS.map((c) => (
             <button key={c} type="button" aria-label={`색 ${c}`} className={`swatch ${settings.color === c ? 'swatch-on' : ''}`} style={{ background: c }} onClick={() => { sfx('tap'); setSettings((s) => ({ ...s, color: c, tool: s.tool === 'eraser' ? 'marker' : s.tool })); }} />
           ))}
+        </div>
         </div>
         <button type="button" className={`cta ${nudge ? 'shake' : ''}`} onClick={() => void toColor()}>
           <Icon name="bucket" size={30} /> 색칠하러 가기

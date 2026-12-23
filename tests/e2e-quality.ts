@@ -149,6 +149,20 @@ try {
   if (small.length) console.log(small.join('\n'));
   assert.deepEqual(small, [], '44px보다 작은 버튼이 없어야 함');
   assert.deepEqual(outside, [], '외부 서버에 접속하지 않아야 함');
+  // 아이패드: 세로와 가로 모두 크게 보이고 넘치지 않음
+  const phone = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  assert.equal(phone, 16, '아이폰 크기는 그대로여야 함');
+  for (const [w, h] of [[744, 1059], [820, 1106], [1024, 1292], [1180, 746], [1366, 950]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.reload();
+    await btn(/쓰다듬기$/).waitFor();
+    const r = await page.evaluate(() => ({
+      k: parseFloat(getComputedStyle(document.documentElement).fontSize) / 16,
+      out: [...document.querySelectorAll('button')].filter((b) => { const q = b.getBoundingClientRect(); return q.right > innerWidth + 1 || q.bottom > innerHeight + 1 || q.left < -1; }).map((b) => `${b.getAttribute('aria-label') ?? b.textContent} ${JSON.stringify(b.getBoundingClientRect())}`),
+    }));
+    assert.ok(r.k >= 1.25, `${w}x${h}에서 커져야 함 (${r.k})`);
+    assert.deepEqual(r.out, [], `${w}x${h}에서 버튼이 넘치지 않아야 함`);
+  }
   console.log('E2E(quality) 통과');
 } finally {
   await browser.close();

@@ -1,4 +1,5 @@
 // 나의 집 꾸미기와 옷장
+import { useUi } from '../components/useUi';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/context';
 import { Icon } from '../components/icons';
@@ -191,6 +192,7 @@ export function HouseScreen() {
 }
 
 export function WardrobeScreen({ petId }: { petId: string }) {
+  const ui = useUi();
   const { repo, settings, go } = useApp();
   const [pet, setPet] = useState<Pet | null>(null);
   const [slot, setSlot] = useState<Slot>('hat');
@@ -222,7 +224,7 @@ export function WardrobeScreen({ petId }: { petId: string }) {
     <div className="screen">
       <Header title={`${pet.name}의 옷장`} onBack={() => go({ name: 'care', petId })} speak="눌러서 입고, 한 번 더 누르면 벗어요" />
       <div className="dressstage">
-        <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(200 * growth(pet).scale)} />
+        <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={ui(200 * growth(pet).scale)} />
       </div>
       <div className="cats">
         {SLOTS.map((s) => (

@@ -138,7 +138,7 @@ function Coloring({ art, engine }: { art: Artwork; engine: DrawingEngine }) {
 
         <div className="row">
           <label className="slider">
-            <span className="nib" style={{ width: 8 + settings.size / 6, height: 8 + settings.size / 6, background: settings.color }} />
+            <span className="nib" style={{ width: `${0.5 + settings.size / 96}rem`, height: `${0.5 + settings.size / 96}rem`, background: settings.color }} />
             <input id="brush-size" type="range" min={8} max={110} value={settings.size} aria-label="붓 크기" onChange={(e) => setSettings((s) => ({ ...s, size: Number(e.target.value) }))} />
           </label>
           <label className="slider">

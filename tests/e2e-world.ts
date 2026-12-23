@@ -141,7 +141,7 @@ async function main() {
           }
         } else if (await page.locator('.pads').count()) {
           while (await page.locator('.pads').count()) {
-            if ((await page.locator('.pads').getAttribute('data-ready')) !== 'true') {
+            if (!(await page.locator('.pads[data-ready="true"]').count())) {
               await wait(100);
               continue;
             }

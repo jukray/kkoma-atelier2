@@ -1,5 +1,5 @@
 // 앱 전체를 미리 저장해 오프라인에서도 그리기와 저장이 되게 합니다.
-const CACHE = 'kkoma-f2a7492b02';
+const CACHE = 'kkoma-7d67054791';
 const SHELL = ['./', './index.html', './app.js', './app.css', './fonts/jua.woff2', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

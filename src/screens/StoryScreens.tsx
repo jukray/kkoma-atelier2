@@ -1,4 +1,5 @@
 // 나의 동화책: 만들기 → 읽기 → 보관함
+import { useUi } from '../components/useUi';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/context';
 import { PetView } from '../components/PetView';
@@ -12,12 +13,13 @@ import { narrator, say } from '../services/speech';
 import { localStoryWriter, THEMES, type ThemeId } from '../services/storyWriter';
 
 function Illustration({ book, page, size }: { book: Book; page: BookPage; size: number }) {
+  const ui = useUi();
   return (
     <div className="illust">
       <Scene world={page.world} spot={page.spot} night={page.night} />
       {page.props.map((p, i) => <span key={i} className={`prop p${i}`}>{p}</span>)}
       <div className="hero">
-        <PetView sprite={book.hero.sprite} face={book.hero.face} outfit={book.hero.outfit} mood={page.mood} size={size} />
+        <PetView sprite={book.hero.sprite} face={book.hero.face} outfit={book.hero.outfit} mood={page.mood} size={ui(size)} />
       </div>
     </div>
   );

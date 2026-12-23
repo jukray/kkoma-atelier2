@@ -7,8 +7,8 @@
     "build": "node build.mjs",
     "serve": "python3 -m http.server 4173 -d dist",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/unit.test.ts",
-    "test:e2e": "tsx tests/e2e.ts"
+    "test": "tsx --test tests/unit.test.ts tests/unit-world.test.ts",
+    "test:e2e": "tsx tests/e2e.ts && tsx tests/e2e-world.ts"
   },
   "dependencies": {
     "react": "19.2.8",

@@ -5,29 +5,20 @@ import { useApp, type Route } from '../app/context';
 import { Icon, type IconName } from '../components/icons';
 import { PetView, type Mood } from '../components/PetView';
 import { josa } from '../components/ui';
+import { growth } from '../domain/growth';
 import type { Pet } from '../domain/types';
 import { sfx, unlockAudio } from '../services/audio';
 import { say } from '../services/speech';
-
-const LATER = '아직 쿨쿨 자고 있어요. 조금만 기다려 주세요';
 
 export function HomeScreen() {
   const { repo, settings, update, go } = useApp();
   const [pet, setPet] = useState<Pet | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
-  const [sleepy, setSleepy] = useState('');
 
   useEffect(() => {
     repo.listPets().then((pets) => setPet(pets.find((p) => p.id === settings.activePetId) ?? pets[0] ?? null));
   }, [settings.activePetId]);
 
-  const later = (key: string) => {
-    unlockAudio();
-    sfx('snore');
-    say(LATER);
-    setSleepy(key);
-    setTimeout(() => setSleepy(''), 1800);
-  };
   const open = (route: Route) => {
     unlockAudio();
     sfx('pop');
@@ -46,17 +37,17 @@ export function HomeScreen() {
     say(`${josa(p.name, '이가')} 놀러 왔어요`);
   };
 
-  const menu: { key: string; icon: IconName; label: string; color: string; act: () => void; later?: boolean }[] = [
+  const menu: { key: string; icon: IconName; label: string; color: string; act: () => void }[] = [
     { key: 'draw', icon: 'draw', label: '그림 그리기', color: '#ffd9d2', act: () => open({ name: 'drawMenu' }) },
     { key: 'care', icon: 'pet', label: '펫 키우기', color: '#ffe8b8', act: () => (pet ? open({ name: 'care', petId: pet.id }) : (say('먼저 그림을 그려서 친구를 만들어요'), open({ name: 'drawMenu' }))) },
-    { key: 'adv', icon: 'adventure', label: '모험 떠나기', color: '#d5f2df', act: () => later('adv'), later: true },
-    { key: 'book', icon: 'book', label: '나의 동화책', color: '#e9defc', act: () => later('book'), later: true },
+    { key: 'adv', icon: 'adventure', label: '모험 떠나기', color: '#d5f2df', act: () => open({ name: 'adventure' }) },
+    { key: 'book', icon: 'book', label: '나의 동화책', color: '#e9defc', act: () => open({ name: 'storyNew' }) },
   ];
   const dock: typeof menu = [
     { key: 'gallery', icon: 'gallery', label: '나의 그림', color: '', act: () => open({ name: 'gallery' }) },
     { key: 'pets', icon: 'pets', label: '나의 펫', color: '', act: () => open({ name: 'pets' }) },
-    { key: 'house', icon: 'house', label: '나의 집', color: '', act: () => later('house'), later: true },
-    { key: 'lib', icon: 'library', label: '동화책 보관함', color: '', act: () => later('lib'), later: true },
+    { key: 'house', icon: 'house', label: '나의 집', color: '', act: () => open({ name: 'house' }) },
+    { key: 'lib', icon: 'library', label: '동화책 보관함', color: '', act: () => open({ name: 'books' }) },
   ];
 
   return (
@@ -93,19 +84,17 @@ export function HomeScreen() {
 
       <nav className="menu" aria-label="주요 메뉴">
         {menu.map((m) => (
-          <button key={m.key} type="button" className={`bigbtn ${m.later ? 'later' : ''} ${sleepy === m.key ? 'wiggle' : ''}`} style={{ background: m.color }} onClick={m.act}>
+          <button key={m.key} type="button" className="bigbtn" style={{ background: m.color }} onClick={m.act}>
             <Icon name={m.icon} size={52} />
             <span>{m.label}</span>
-            {m.later && <em aria-label="아직 준비 중">zZ</em>}
           </button>
         ))}
       </nav>
       <nav className="dock" aria-label="보관함">
         {dock.map((m) => (
-          <button key={m.key} type="button" className={`${m.later ? 'later' : ''} ${sleepy === m.key ? 'wiggle' : ''}`} onClick={m.act}>
+          <button key={m.key} type="button" onClick={m.act}>
             <Icon name={m.icon} size={34} />
             <span>{m.label}</span>
-            {m.later && <em>zZ</em>}
           </button>
         ))}
       </nav>
@@ -165,7 +154,7 @@ function Wanderer({ pet }: { pet: Pet }) {
     <div ref={ref} className="wanderer" style={{ left: `${x}%` }}>
       {bubble && <p className="speech">{bubble}</p>}
       <button type="button" onClick={tap} aria-label={`${pet.name} 쓰다듬기`}>
-        <PetView sprite={pet.sprite} face={pet.face} mood={mood} size={size} />
+        <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(size * growth(pet).scale)} />
       </button>
       <span className="nametag">{pet.name}</span>
     </div>

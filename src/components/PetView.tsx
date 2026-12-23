@@ -1,5 +1,6 @@
 // 아이의 그림(스프라이트)을 가로 띠로 나눠 살랑거리게 하고, 표정을 덧그립니다.
 import { useEffect, useRef } from 'react';
+import { itemById } from '../content/items';
 import { INK } from '../content/palettes';
 import type { FaceSpec } from '../domain/types';
 
@@ -12,6 +13,7 @@ interface Props {
   /** 펫이 차지하는 정사각형 크기 (CSS px) */
   size: number;
   className?: string;
+  outfit?: Record<string, string>;
 }
 
 function motion(mood: Mood, t: number) {
@@ -54,10 +56,12 @@ function motion(mood: Mood, t: number) {
   return m;
 }
 
-export function PetView({ sprite, face, mood = 'idle', size, className }: Props) {
+export function PetView({ sprite, face, mood = 'idle', size, className, outfit }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const moodRef = useRef(mood);
   moodRef.current = mood;
+  const outfitRef = useRef(outfit);
+  outfitRef.current = outfit;
 
   useEffect(() => {
     const canvas = ref.current!;
@@ -93,6 +97,7 @@ export function PetView({ sprite, face, mood = 'idle', size, className }: Props)
       g.rotate(m.rot);
       g.scale(m.sx, m.sy);
 
+      drawOutfit(g, outfitRef.current, face, w, h, true);
       const N = 24;
       const wobble = (v: number) => Math.sin(t * m.speed + v * 7) * m.wob * size * (1 - v);
       for (let i = 0; i < N; i++) {
@@ -100,6 +105,7 @@ export function PetView({ sprite, face, mood = 'idle', size, className }: Props)
         g.drawImage(img, 0, (i * img.height) / N, img.width, img.height / N + 1, -w / 2 + wobble(v), -h + v * h, w, h / N + 0.8);
       }
       drawFace(g, face, md, t, w, h, wobble);
+      drawOutfit(g, outfitRef.current, face, w, h, false);
       raf = requestAnimationFrame(frame);
     };
     img.onload = () => {
@@ -113,6 +119,43 @@ export function PetView({ sprite, face, mood = 'idle', size, className }: Props)
   }, [sprite, face, size]);
 
   return <canvas ref={ref} className={className} style={{ width: size * 1.3, height: size * 1.35 }} data-mood={mood} />;
+}
+
+/** 옷과 액세서리를 눈 위치와 그림 크기에 맞춰 올립니다. 날개만 그림 뒤에 그립니다. */
+function drawOutfit(g: CanvasRenderingContext2D, outfit: Record<string, string> | undefined, face: FaceSpec, w: number, h: number, behind: boolean) {
+  if (!outfit) return;
+  const px = (u: number) => -w / 2 + u * w;
+  const py = (v: number) => -h + v * h;
+  const ex = px((face.left[0] + face.right[0]) / 2);
+  const ey = py((face.left[1] + face.right[1]) / 2);
+  const gap = Math.max(w * 0.14, Math.abs(px(face.right[0]) - px(face.left[0])));
+  const put = (id: string | undefined, cx: number, cy: number, bw: number, bh = bw) => {
+    const item = itemById(id);
+    if (!item) return;
+    g.save();
+    g.translate(cx - bw / 2, cy - bh / 2);
+    g.scale(bw / 100, bh / 100);
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    g.lineWidth = 3.5;
+    g.strokeStyle = INK;
+    for (const [d, fill] of item.layers) {
+      const path = new Path2D(d);
+      if (fill !== 'none') {
+        g.fillStyle = fill;
+        g.fill(path);
+      }
+      g.stroke(path);
+    }
+    g.restore();
+  };
+  if (behind) return put(outfit.wings, 0, -h * 0.55, w * 1.28, h * 0.8);
+  put(outfit.clothes, 0, -h * 0.22, w * 0.62, h * 0.34);
+  put(outfit.shoes, 0, -h * 0.05, w * 0.7, h * 0.18);
+  put(outfit.neck, ex, Math.min(-h * 0.3, ey + gap * 1.25), w * 0.34);
+  put(outfit.glasses, ex, ey, gap * 1.95);
+  put(outfit.hat, ex, -h + w * 0.04, w * 0.42);
+  put(outfit.deco, w * 0.32, -h * 0.82, w * 0.24);
 }
 
 function drawFace(

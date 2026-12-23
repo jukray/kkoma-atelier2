@@ -12,6 +12,9 @@ import { DrawScreen } from './screens/DrawScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { ArtworkDetail, Gallery, PetList } from './screens/LibraryScreens';
 import { Gate, ParentScreen } from './screens/ParentScreen';
+import { AdventureScreen, WorldScreen } from './screens/AdventureScreen';
+import { HouseScreen, WardrobeScreen } from './screens/HouseScreen';
+import { Bookshelf, BookReader, StoryMaker } from './screens/StoryScreens';
 import { setSfxEnabled } from './services/audio';
 import { narrator } from './services/speech';
 
@@ -74,6 +77,13 @@ export function App({ repo, initialSettings, initialRoute, onRoute }: { repo: Re
     case 'gallery': screen = <Gallery />; break;
     case 'artwork': screen = <ArtworkDetail artworkId={route.artworkId} />; break;
     case 'parent': screen = <ParentScreen />; break;
+    case 'house': screen = <HouseScreen />; break;
+    case 'dress': screen = <WardrobeScreen petId={route.petId} />; break;
+    case 'adventure': screen = <AdventureScreen />; break;
+    case 'world': screen = <WorldScreen worldId={route.world} petId={route.petId} />; break;
+    case 'storyNew': screen = <StoryMaker />; break;
+    case 'books': screen = <Bookshelf />; break;
+    case 'read': screen = <BookReader bookId={route.bookId} />; break;
   }
 
   return (

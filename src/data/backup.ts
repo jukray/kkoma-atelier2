@@ -1,5 +1,5 @@
 // 부모 메뉴의 데이터 백업/복원.
-import type { Artwork, Pet, Settings } from '../domain/types';
+import type { Artwork, Book, Pet, Settings } from '../domain/types';
 import type { Repository } from './repository';
 
 export interface Backup {
@@ -9,6 +9,7 @@ export interface Backup {
   artworks: (Artwork & { image?: string })[];
   pets: Pet[];
   settings: Settings;
+  books?: Book[];
 }
 
 export async function exportBackup(repo: Repository): Promise<Backup> {
@@ -21,6 +22,7 @@ export async function exportBackup(repo: Repository): Promise<Backup> {
     artworks,
     pets: await repo.listPets(),
     settings: await repo.getSettings(),
+    books: await repo.listBooks(),
   };
 }
 
@@ -44,6 +46,14 @@ export async function importBackup(repo: Repository, raw: unknown): Promise<{ ar
     if (!p.id || !isImage(p.sprite) || !p.face || !p.stats) continue;
     await repo.savePet(p);
     pets++;
+  }
+  for (const book of Array.isArray(b.books) ? b.books : []) {
+    if (book.id && Array.isArray(book.pages) && isImage(book.hero?.sprite)) await repo.saveBook(book);
+  }
+  const s = b.settings;
+  if (s) {
+    const cur = await repo.getSettings();
+    await repo.saveSettings({ ...cur, inventory: [...new Set([...cur.inventory, ...(s.inventory ?? [])])], house: s.house ?? cur.house, friends: [...new Set([...cur.friends, ...(s.friends ?? [])])] });
   }
   return { artworks, pets };
 }

@@ -57,11 +57,13 @@ function Panel() {
   const { repo, settings, update, reloadSettings, go } = useApp();
   const [arts, setArts] = useState<Artwork[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
+  const [books, setBooks] = useState<{ id: string; title: string }[]>([]);
   const [confirm, setConfirm] = useState('');
   const [note, setNote] = useState('');
   const refresh = async () => {
     setArts(await repo.listArtworks());
     setPets(await repo.listPets());
+    setBooks(await repo.listBooks());
   };
   useEffect(() => void refresh(), []);
 
@@ -151,6 +153,17 @@ function Panel() {
       </section>
 
       <section className="panel">
+          <h2>동화책 관리</h2>
+          {books.length === 0 && <p className="muted">아직 동화책이 없어요.</p>}
+          {books.map((b) => (
+            <div key={b.id} className="managerow">
+              <span>{b.title}</span>
+              <button type="button" className="mini danger" onClick={() => twice(`b${b.id}`, async () => { await repo.deleteBook(b.id); await refresh(); })}>{confirm === `b${b.id}` ? '한 번 더' : '삭제'}</button>
+            </div>
+          ))}
+        </section>
+
+        <section className="panel">
         <h2>데이터 백업</h2>
         <p className="muted">그림, 획 데이터, 펫을 파일 하나로 저장합니다.</p>
         <Btn onClick={() => void backup()} label="백업 파일 저장" show className="wide" />

@@ -14,7 +14,14 @@ export type Route =
   | { name: 'pets' }
   | { name: 'gallery' }
   | { name: 'artwork'; artworkId: string }
-  | { name: 'parent' };
+  | { name: 'parent' }
+  | { name: 'house' }
+  | { name: 'dress'; petId: string }
+  | { name: 'adventure' }
+  | { name: 'world'; world: 'sea' | 'space' | 'park'; petId: string }
+  | { name: 'storyNew' }
+  | { name: 'books' }
+  | { name: 'read'; bookId: string };
 
 export interface AppApi {
   repo: Repository;

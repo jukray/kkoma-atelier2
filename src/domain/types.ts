@@ -106,6 +106,33 @@ export interface Pet {
   care: Record<CareAction, number>;
   lastSeenAt: number;
   convertedAt: number;
+  /** 착용 중인 아이템 (슬롯 → 아이템 id) */
+  outfit?: Record<string, string>;
+  adventures?: number;
+}
+
+export interface HouseState {
+  theme: number;
+  light: number;
+  furniture: { id: string; x: number; y: number }[];
+}
+
+export interface BookPage {
+  text: string;
+  world: 'sea' | 'space' | 'park';
+  spot: number;
+  mood: 'walk' | 'happy' | 'play' | 'pat' | 'sleep';
+  props: string[];
+  night: boolean;
+}
+
+export interface Book {
+  id: string;
+  title: string;
+  createdAt: number;
+  /** 펫이 지워져도 책은 남도록 모습을 함께 보관합니다. */
+  hero: { petId: string; name: string; sprite: string; face: FaceSpec; outfit: Record<string, string> };
+  pages: BookPage[];
 }
 
 export interface Settings {
@@ -117,6 +144,10 @@ export interface Settings {
   usage: { date: string; seconds: number };
   recentColors: string[];
   activePetId?: string;
+  inventory: string[];
+  house: HouseState;
+  /** 만난 친구 이름 */
+  friends: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -127,6 +158,9 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyLimitMin: 0,
   usage: { date: '', seconds: 0 },
   recentColors: [],
+  inventory: [],
+  house: { theme: 0, light: 0, furniture: [{ id: 'bed', x: 22, y: 66 }, { id: 'sofa', x: 75, y: 62 }, { id: 'toybox', x: 76, y: 88 }, { id: 'lamp', x: 48, y: 48 }] },
+  friends: [],
 };
 
 export function newId(prefix: string): string {

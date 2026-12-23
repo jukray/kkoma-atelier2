@@ -193,8 +193,9 @@ async function main() {
   await click('뒤로 가기');
   await wait(900);
   await shot('17-home-pet');
-  await click('모험 떠나기').catch(async () => page.locator('.bigbtn').nth(2).tap());
-  assert.ok(await page.getByRole('button', { name: '부모 메뉴' }).isVisible(), '준비 중 메뉴는 화면이 바뀌지 않음');
+  await page.locator('.bigbtn').nth(2).tap();
+  await page.getByRole('button', { name: /산호바다/ }).waitFor();
+  await click('뒤로 가기');
   await page.locator('.dock button').first().tap();
   await wait(400);
   await shot('18-gallery');

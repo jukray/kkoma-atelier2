@@ -5,6 +5,7 @@ import { Icon, type IconName } from '../components/icons';
 import { PetView, type Mood } from '../components/PetView';
 import { Btn, Header, josa } from '../components/ui';
 import { careFor, restWhileAway } from '../domain/care';
+import { growth } from '../domain/growth';
 import type { CareAction, Pet, PetStats } from '../domain/types';
 import { sfx, unlockAudio } from '../services/audio';
 import { say } from '../services/speech';
@@ -90,9 +91,11 @@ export function CareScreen({ petId }: { petId: string }) {
 
   const commit = (action: CareAction) => {
     const next = careFor(petRef.current!, action);
+    const grew = growth(next).index > growth(petRef.current!).index;
     petRef.current = next;
     setPet(next);
     void repo.savePet(next);
+    if (grew) later(2000, () => { sfx('fanfare'); speak(`우와! ${growth(next).name}가 되었어요!`); });
   };
 
   const speak = (text: string) => {
@@ -274,13 +277,19 @@ export function CareScreen({ petId }: { petId: string }) {
         ))}
       </div>
 
+      <div className="growbar">
+        <span className="stage-name">{growth(pet).name}</span>
+        <span className="bar" role="meter" aria-label="자라기" aria-valuenow={Math.round(growth(pet).progress * 100)}><i style={{ width: `${growth(pet).progress * 100}%` }} /></span>
+        <button type="button" className="mini" disabled={mode !== 'free'} onClick={() => { sfx('pop'); go({ name: 'dress', petId: pet.id }); }}>👒 옷장</button>
+      </div>
+
       <div ref={area} className="petarea" onPointerDown={onRubStart} onPointerMove={onRub} onPointerUp={onRubEnd} onPointerCancel={onRubEnd}>
         <div className="window small" aria-hidden="true">{mode === 'sleeping' ? <><i className="moon" /><i className="star s1" /><i className="star s2" /></> : <><i className="sun" /><i className="cloud c1" /></>}</div>
         <div className="floor" aria-hidden="true"><i className="rug" /></div>
         {mode === 'sleeping' && <div className="bed" style={{ width: size * 1.35, height: size * 0.34 }} aria-hidden="true" />}
         <div className="petspot">
           {bubble && <p className="speech">{bubble}</p>}
-          <PetView sprite={pet.sprite} face={pet.face} mood={mood} size={size} />
+          <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(size * growth(pet).scale)} />
           {mode === 'sleeping' && (
             <>
               <div className="blanket" style={{ width: size * 1.15, height: size * 0.4 }} aria-hidden="true" />

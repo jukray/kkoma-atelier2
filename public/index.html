@@ -20,6 +20,49 @@
 </head>
 <body>
 <div id="root"></div>
+<script>
+// 앱이 화면을 못 그리면 빈 화면 대신 이유를 보여 줍니다. 그림 저장소는 건드리지 않습니다.
+(function () {
+  var errors = [];
+  function visible() {
+    var list = document.querySelectorAll('#root button');
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i].getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.top < window.innerHeight && r.bottom > 0 && r.left < window.innerWidth && r.right > 0) return true;
+    }
+    return false;
+  }
+  function show() {
+    if (visible() || document.getElementById('boot-error')) return;
+    var box = document.createElement('div');
+    box.id = 'boot-error';
+    box.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:999;overflow:auto;padding:40px 20px;background:#fff4ea;color:#3d3356;font:16px -apple-system,sans-serif;-webkit-user-select:text;user-select:text';
+    var app = document.querySelector('.app');
+    var text = document.createElement('pre');
+    text.style.cssText = 'white-space:pre-wrap;word-break:break-all;font-size:12px';
+    text.textContent = (errors.join('\n') || '오류 메시지 없음') + '\n\n' + navigator.userAgent +
+      '\n화면 ' + window.innerWidth + 'x' + window.innerHeight + ' / 앱 ' + (app ? app.offsetWidth + 'x' + app.offsetHeight : '없음');
+    var title = document.createElement('p');
+    title.textContent = '화면을 열지 못했어요. 이 화면을 캡처해서 보내 주세요.';
+    var again = document.createElement('button');
+    again.textContent = '다시 불러오기';
+    again.style.cssText = 'font-size:18px;padding:10px 20px';
+    again.onclick = function () { location.reload(); };
+    box.appendChild(title); box.appendChild(again); box.appendChild(text);
+    document.body.appendChild(box);
+  }
+  window.__fail = function (e) {
+    errors.push(String((e && (e.stack ? e.message + '\n' + e.stack : e.message)) || e));
+    setTimeout(show, 500);
+  };
+  window.addEventListener('error', function (e) {
+    if (e.message) window.__fail(e.message + ' (' + e.filename + ':' + e.lineno + ')');
+    else if (e.target && e.target.tagName === 'SCRIPT') window.__fail('불러오기 실패: ' + e.target.src);
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { errors.push('promise: ' + String(e.reason)); });
+  setTimeout(show, 9000);
+})();
+</script>
 <script src="./app.js" defer></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 // 앱 전체를 미리 저장해 오프라인에서도 그리기와 저장이 되게 합니다.
-const CACHE = 'kkoma-97b8f65814';
+const CACHE = 'kkoma-c492927219';
 const SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

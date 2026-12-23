@@ -9,7 +9,7 @@ async function start(initialRoute?: Route) {
   const settings = await repo.getSettings();
   let route = initialRoute;
   window.claude?.hot?.snapshot(() => ({ route }));
-  createRoot(document.getElementById('root')!).render(
+  createRoot(document.getElementById('root')!, { onUncaughtError: (e) => window.__fail?.(e) }).render(
     <App repo={repo} initialSettings={settings} initialRoute={initialRoute} onRoute={(r) => (route = r)} />,
   );
 }
@@ -18,8 +18,8 @@ async function start(initialRoute?: Route) {
 for (const type of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
 
 const hot = window.claude?.hot;
-if (hot?.ready) hot.ready((data: { route?: Route }) => void start(data?.route));
-else void start((hot?.data as { route?: Route } | undefined)?.route);
+if (hot?.ready) hot.ready((data: { route?: Route }) => void start(data?.route).catch((e) => window.__fail?.(e)));
+else void start((hot?.data as { route?: Route } | undefined)?.route).catch((e) => window.__fail?.(e));
 
 // 아이폰은 첫 터치 때 소리와 음성을 한 번 열어 두어야 이후 안내가 들립니다.
 document.addEventListener(

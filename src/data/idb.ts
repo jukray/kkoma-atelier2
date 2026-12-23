@@ -37,16 +37,21 @@ class IdbStore implements KeyValueStore {
   async clear(s: StoreName) { await this.run(s, 'readwrite', (o) => o.clear()); }
 }
 
+const within = <T>(ms: number, p: Promise<T>) =>
+  Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
+
 export async function createRepository(): Promise<Repository> {
-  try {
-    const db = await Promise.race([
-      open(),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
-    ]);
-    // 아이의 그림이 브라우저 정리 대상이 되지 않도록 요청합니다.
-    navigator.storage?.persist?.().catch(() => {});
-    return new Repository(new IdbStore(db));
-  } catch {
-    return new Repository(new MemoryStore());
+  // 아이폰 Safari는 첫 접속에서 IndexedDB가 응답 없이 멈출 때가 있어, 한 번 더 시도합니다.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const store = new IdbStore(await within(2000, open()));
+      await within(2000, store.get('kv', 'settings')); // 열리기만 하고 읽기가 멈추는 경우도 확인
+      // 아이의 그림이 브라우저 정리 대상이 되지 않도록 요청합니다.
+      navigator.storage?.persist?.().catch(() => {});
+      return new Repository(store);
+    } catch (e) {
+      console.warn('저장소를 열지 못했어요', e);
+    }
   }
+  return new Repository(new MemoryStore());
 }

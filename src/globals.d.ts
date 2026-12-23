@@ -8,3 +8,5 @@ interface Window {
     };
   };
 }
+
+interface Window { __fail?: (e: unknown) => void }

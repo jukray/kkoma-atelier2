@@ -23,7 +23,7 @@ export class MemoryStore implements KeyValueStore {
   }
   async get<T>(s: StoreName, k: string) { return this.bucket(s).get(k) as T | undefined; }
   async all<T>(s: StoreName) { return [...this.bucket(s).values()] as T[]; }
-  async put(s: StoreName, k: string, v: unknown) { this.bucket(s).set(k, structuredClone(v)); }
+  async put(s: StoreName, k: string, v: unknown) { this.bucket(s).set(k, typeof structuredClone === 'function' ? structuredClone(v) : v); }
   async del(s: StoreName, k: string) { this.bucket(s).delete(k); }
   async clear(s: StoreName) { this.bucket(s).clear(); }
 }

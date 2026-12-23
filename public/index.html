@@ -60,7 +60,7 @@
     else if (e.target && e.target.tagName === 'SCRIPT') window.__fail('불러오기 실패: ' + e.target.src);
   }, true);
   window.addEventListener('unhandledrejection', function (e) { errors.push('promise: ' + String(e.reason)); });
-  setTimeout(show, 9000);
+  setTimeout(show, 16000);
 })();
 </script>
 <script src="./app.js" defer></script>

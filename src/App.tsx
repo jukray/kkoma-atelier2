@@ -25,6 +25,12 @@ export function App({ repo, initialSettings, initialRoute, onRoute }: { repo: Re
   const [route, setRoute] = useState<Route>(initialRoute ?? { name: 'home' });
   const [settings, setSettings] = useState(initialSettings);
   const [gate, setGate] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  useEffect(() => {
+    const failed = () => setSaveError(true);
+    window.addEventListener('kk-save-error', failed);
+    return () => window.removeEventListener('kk-save-error', failed);
+  }, []);
   const ref = useRef(settings);
   ref.current = settings;
 
@@ -89,6 +95,11 @@ export function App({ repo, initialSettings, initialRoute, onRoute }: { repo: Re
   return (
     <AppContext.Provider value={{ repo, settings, update, reloadSettings, go }}>
       <main className="app">
+        {(saveError || !repo.persistent) && (
+          <button type="button" className="savewarn" onClick={() => setSaveError(false)}>
+            ⚠️ {repo.persistent ? '저장하지 못했어요. 앱을 다시 열어 주세요' : '이 브라우저에서는 저장이 안 돼요 (개인정보 보호 모드를 꺼 주세요)'}
+          </button>
+        )}
         {resting ? (
           <div className="screen rest">
             {gate ? (

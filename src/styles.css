@@ -421,3 +421,7 @@
 @layer components {
   .studiobar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px 0; }
 }
+
+@layer components {
+  .savewarn { position: absolute; top: env(safe-area-inset-top); left: 8px; right: 8px; z-index: 60; padding: 6px 10px; background: #fff0c2; border: 2px solid var(--ink); border-radius: 12px; font-size: 0.8rem; }
+}

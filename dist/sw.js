@@ -1,5 +1,5 @@
 // 앱 전체를 미리 저장해 오프라인에서도 그리기와 저장이 되게 합니다.
-const CACHE = 'kkoma-1790db03b0';
+const CACHE = 'kkoma-a044b1b1c9';
 const SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

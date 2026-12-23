@@ -115,7 +115,11 @@ function Panel() {
 
       <section className="panel">
         <h2>저장하고 다른 기기로 옮기기</h2>
-        <p>그림은 이 기기에 자동으로 저장돼요. 다른 기기에서 이어 하려면 작업실 파일을 만들어 옮기세요.</p>
+        <p>
+          <b>{{ idb: '✅ 이 기기에 자동으로 저장하고 있어요.', local: '✅ 이 기기의 예비 저장소에 저장하고 있어요. 공간이 작아요.', memory: '⚠️ 지금은 저장이 안 돼요.' }[repo.storage]}</b>
+        </p>
+        <p className="muted">지금 저장된 것: 그림 {arts.length}개, 펫 {pets.length}마리, 동화책 {books.length}권</p>
+        <p>다른 기기로 옮기고 싶을 때만 파일을 만드세요.</p>
         {ready ? (
           <Btn onClick={() => void share()} label="② 파일 저장하기" show className="wide btn-on" />
         ) : (

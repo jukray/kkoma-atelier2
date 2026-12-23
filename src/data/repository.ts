@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, type Artwork, type Book, type Pet, type Settings } fr
 export type StoreName = 'artworks' | 'images' | 'pets' | 'kv';
 
 export interface KeyValueStore {
+  readonly kind?: 'idb' | 'local';
   readonly persistent: boolean;
   get<T>(store: StoreName, key: string): Promise<T | undefined>;
   all<T>(store: StoreName): Promise<T[]>;
@@ -32,6 +33,7 @@ export class Repository {
   constructor(private kv: KeyValueStore) {}
 
   get persistent() { return this.kv.persistent; }
+  get storage() { return this.kv.kind ?? 'memory'; }
 
   async listArtworks(): Promise<Artwork[]> {
     return (await this.kv.all<Artwork>('artworks')).sort((a, b) => b.updatedAt - a.updatedAt);

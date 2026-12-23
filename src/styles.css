@@ -415,3 +415,9 @@
 @keyframes fly { 40% { translate: -20% -170px; rotate: 12deg; } 70% { translate: -90% -130px; rotate: -10deg; } }
 @keyframes floaty { 25% { translate: 18px -16px; } 50% { translate: -8px -24px; } 75% { translate: -18px 8px; } }
 @keyframes pageturn { from { transform: perspective(900px) rotateY(-50deg); opacity: 0.4; } }
+
+@layer components {
+  .sign .cloud { position: static; width: auto; height: auto; background: none; animation: none; font-size: 0.68rem; }
+  .sign .cloud::before { display: none; }
+  .studiobar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px 0; }
+}

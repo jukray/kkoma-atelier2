@@ -11,6 +11,16 @@
 
 홈 화면 앱과 Safari 탭은 저장 공간이 따로일 수 있습니다. 설치한 뒤에는 홈 화면 앱만 사용해 주세요.
 
+## 여러 기기에서 이어 하기 (Supabase)
+1. supabase.com에서 무료 프로젝트를 만듭니다.
+2. SQL Editor에 `supabase/schema.sql` 전체를 붙여 넣고 Run.
+3. Project URL과 anon(public) 키를 `src/config.ts`에 넣고 `node build.mjs` 후 커밋합니다. `service_role` 키는 넣지 않습니다.
+
+이름만 알면 그 작업실을 읽고 쓸 수 있습니다. 남이 짐작하기 어려운 이름을 쓰세요.
+
+## 동화책 목소리 녹음
+책을 열고 🎙️ 버튼을 누르면 쪽마다 녹음할 수 있습니다. 녹음이 있는 쪽은 그 목소리로 읽어 줍니다.
+
 ## 개발
 ```bash
 npm install
@@ -38,7 +48,8 @@ npx playwright install chromium && npm run test:e2e   # 아이폰 크기 터치 
 
 ## 아직 없는 것
 - 동화 문장은 정해진 틀을 조합합니다. 생성 AI는 연결하지 않았습니다(`src/services/storyWriter.ts`).
-- 서버 동기화, 계정
+- 비밀번호·계정(이름만으로 동기화)
+- AI 음성(지금은 기기 음성 또는 부모 녹음)
 
 ## 확인 범위
 자동 테스트는 Chromium의 아이폰 크기 화면과 터치 이벤트로 했습니다. 실제 아이폰 Safari에서의

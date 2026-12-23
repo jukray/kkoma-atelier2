@@ -18,6 +18,12 @@ export function unlockAudio() {
   }
 }
 
+/** 사용자가 터치한 뒤에 만들어진 오디오 장치 */
+export function audioContext() {
+  unlockAudio();
+  return ctx;
+}
+
 function tone(freq: number, at: number, dur: number, type: OscillatorType = 'sine', gain = 0.14, slideTo?: number) {
   const c = ctx!;
   const t = c.currentTime + at;

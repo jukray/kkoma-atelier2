@@ -40,6 +40,7 @@ export class Repository {
   saveArtwork(a: Artwork) { return this.kv.put('artworks', a.id, a); }
   /** 고화질 원본 이미지는 목록이 가벼워지도록 따로 보관합니다. */
   getImage(artworkId: string) { return this.kv.get<string>('images', artworkId); }
+  deleteImage(key: string) { return this.kv.del('images', key); }
   saveImage(artworkId: string, dataUrl: string) { return this.kv.put('images', artworkId, dataUrl); }
 
   async deleteArtwork(id: string) {
@@ -69,6 +70,8 @@ export class Repository {
     await this.kv.put('kv', 'books', [b, ...(await this.listBooks()).filter((x) => x.id !== b.id)]);
   }
   async deleteBook(id: string) {
+    const book = (await this.listBooks()).find((b) => b.id === id);
+    for (let i = -1; book && i <= book.pages.length; i++) if (await this.getImage(`rec:${id}:${i}`)) await this.deleteImage(`rec:${id}:${i}`);
     await this.kv.put('kv', 'books', (await this.listBooks()).filter((x) => x.id !== id));
   }
 
@@ -78,6 +81,7 @@ export class Repository {
   saveSettings(s: Settings) { return this.kv.put('kv', 'settings', s); }
 
   async clearAll() {
-    for (const s of ['artworks', 'images', 'pets', 'kv'] as StoreName[]) await this.kv.clear(s);
+    // images를 먼저 지워야 동기화 저장소가 어떤 원본이 있는지 알 수 있습니다.
+    for (const s of ['images', 'artworks', 'pets', 'kv'] as StoreName[]) await this.kv.clear(s);
   }
 }

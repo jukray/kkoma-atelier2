@@ -11,7 +11,7 @@ import { sfx, unlockAudio } from '../services/audio';
 import { say } from '../services/speech';
 
 export function HomeScreen() {
-  const { repo, settings, update, go } = useApp();
+  const { repo, sync, settings, update, go } = useApp();
   const [pet, setPet] = useState<Pet | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
@@ -59,6 +59,7 @@ export function HomeScreen() {
         <div className="sign">
           <h1>꼬마 아틀리에</h1>
           {settings.childName && <p>{settings.childName}의 작업실</p>}
+          {sync && <p className="cloud" role="status">{{ off: '', saved: '☁️ 저장됐어요', saving: '☁️ 저장하는 중', offline: '📴 연결되면 저장해요' }[sync.status]}</p>}
         </div>
         <button type="button" className="btn lockbtn" aria-label="부모 메뉴" onClick={() => open({ name: 'parent' })}>
           <Icon name="lock" size={24} />

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Repository } from '../data/repository';
+import type { SyncStore } from '../data/sync';
 import type { Settings } from '../domain/types';
 
 export type Route =
@@ -25,6 +26,7 @@ export type Route =
 
 export interface AppApi {
   repo: Repository;
+  sync: SyncStore | null;
   settings: Settings;
   update(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): void;
   reloadSettings(): Promise<void>;

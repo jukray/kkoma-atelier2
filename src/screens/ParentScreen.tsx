@@ -54,7 +54,8 @@ export function Gate({ onPass }: { onPass: () => void }) {
 }
 
 function Panel() {
-  const { repo, settings, update, reloadSettings, go } = useApp();
+  const { repo, sync, settings, update, reloadSettings, go } = useApp();
+  const [newName, setNewName] = useState('');
   const [arts, setArts] = useState<Artwork[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
   const [books, setBooks] = useState<{ id: string; title: string }[]>([]);
@@ -104,8 +105,26 @@ function Panel() {
 
       <section className="panel">
         <h2>아이 프로필</h2>
-        <label htmlFor="child-name">별명 (실명 대신 별명을 권장해요)</label>
-        <input id="child-name" className="field" value={settings.childName} maxLength={10} onChange={(e) => update({ childName: e.target.value })} />
+        {sync ? (
+          <>
+            <p>
+              <b>{settings.childName}</b> 이름으로 클라우드에 저장해요. 다른 기기에서도 같은 이름을 넣으면 이어서 할 수 있어요.
+            </p>
+            <p className="muted">{sync.status === 'saved' ? '모두 저장됐어요.' : sync.status === 'offline' ? `연결되지 않아 ${sync.pending}개가 대기 중이에요.` : '저장하는 중이에요.'}</p>
+            <Btn onClick={() => void sync.sync()} label="지금 동기화" show className="wide" />
+            <label htmlFor="child-name">다른 이름으로 바꾸기</label>
+            <input id="child-name" className="field" value={newName} maxLength={20} onChange={(e) => setNewName(e.target.value)} />
+            <button type="button" className="mini" disabled={!newName.trim()} onClick={() => twice('rename', async () => {
+              if (await sync.connect(newName)) { await reloadSettings(); go({ name: 'home' }); } else setNote('인터넷에 연결한 뒤 다시 해 주세요.');
+            })}>{confirm === 'rename' ? '한 번 더 누르면 바꿔요' : '이름 바꾸기'}</button>
+          </>
+        ) : (
+          <>
+            <label htmlFor="child-name">별명</label>
+            <input id="child-name" className="field" value={settings.childName} maxLength={10} onChange={(e) => update({ childName: e.target.value })} />
+            <p className="muted">클라우드 저장이 아직 설정되지 않아 이 기기에만 저장해요.</p>
+          </>
+        )}
       </section>
 
       <section className="panel">
@@ -149,8 +168,7 @@ function Panel() {
             </li>
           ))}
         </ul>
-        <p className="muted">동화책 관리는 동화책 기능(4단계)과 함께 추가됩니다.</p>
-      </section>
+              </section>
 
       <section className="panel">
           <h2>동화책 관리</h2>
@@ -172,7 +190,7 @@ function Panel() {
 
       <section className="panel">
         <h2>개인정보</h2>
-        <p>그림, 별명, 펫은 이 기기의 브라우저에만 저장됩니다. 계정, 광고, 결제, 채팅이 없고 그림을 서버로 보내지 않습니다. 화면 글꼴만 Google Fonts에서 받습니다.</p>
+        <p>{sync ? '그림, 펫, 동화책, 녹음은 이 기기와 직접 만든 Supabase 저장소에 보관해요. 비밀번호가 없어 이름을 아는 사람은 볼 수 있어요. "모두 지우기"는 다른 기기에서도 지워져요.' : '그림, 별명, 펫은 이 기기의 브라우저에만 저장해요.'} 광고, 결제, 채팅은 없어요.</p>
         <button type="button" className="mini danger" onClick={() => twice('all', async () => { await repo.clearAll(); await reloadSettings(); go({ name: 'home' }); })}>
           {confirm === 'all' ? '정말 모두 지울게요' : '모든 데이터 지우기'}
         </button>

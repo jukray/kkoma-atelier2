@@ -7,7 +7,8 @@ import { Btn, Header } from '../components/ui';
 import { WORLDS, type WorldId } from '../content/worlds';
 import { newId, type Book, type BookPage, type Pet } from '../domain/types';
 import { sfx, unlockAudio } from '../services/audio';
-import { say } from '../services/speech';
+import { canRecord, playRecording, startRecording, stopPlayback } from '../services/recorder';
+import { narrator, say } from '../services/speech';
 import { localStoryWriter, THEMES, type ThemeId } from '../services/storyWriter';
 
 function Illustration({ book, page, size }: { book: Book; page: BookPage; size: number }) {
@@ -120,7 +121,12 @@ export function StoryMaker() {
 }
 
 export function BookReader({ bookId }: { bookId: string }) {
-  const { repo, go } = useApp();
+  const { repo, go, settings } = useApp();
+  const [studio, setStudio] = useState(false);
+  const [recording, setRecording] = useState<{ stop(): Promise<string> } | null>(null);
+  const [mine, setMine] = useState('');
+  const [saved, setSaved] = useState(0);
+  const [note, setNote] = useState('');
   const [book, setBook] = useState<Book | null>(null);
   const [page, setPage] = useState(-1);
   const swipe = useRef(0);
@@ -134,12 +140,44 @@ export function BookReader({ bookId }: { bookId: string }) {
   }, [bookId]);
 
   const text = !book ? '' : page < 0 ? book.title : page >= book.pages.length ? '끝. 재미있었나요?' : book.pages[page]!.text;
+  // 녹음이 있으면 그 목소리로, 없으면 기기 음성으로 읽습니다.
+  const recKey = `rec:${bookId}:${page}`;
+  const read = async () => {
+    narrator.stop();
+    stopPlayback();
+    const rec = await repo.getImage(recKey);
+    setMine(rec ?? '');
+    if (!settings.voice || studio) return;
+    if (!rec || !(await playRecording(rec))) say(text);
+  };
   useEffect(() => {
-    if (text) say(text);
-  }, [text]);
+    if (text) void read();
+    return stopPlayback;
+  }, [text, studio, saved]);
   if (!book) return <div className="screen" />;
 
+  const toggleRecord = async () => {
+    unlockAudio();
+    if (recording) {
+      const data = await recording.stop();
+      setRecording(null);
+      await repo.saveImage(recKey, data);
+      setSaved((n) => n + 1);
+      setNote('녹음했어요.');
+      return;
+    }
+    narrator.stop();
+    stopPlayback();
+    try {
+      setRecording(await startRecording());
+      setNote('천천히 읽어 주세요.');
+    } catch {
+      setNote('마이크를 쓸 수 없어요. 브라우저의 마이크 허용을 확인해 주세요.');
+    }
+  };
+
   const turn = (d: number) => {
+    if (recording) return;
     const next = Math.max(-1, Math.min(book.pages.length, page + d));
     if (next === page) return;
     unlockAudio();
@@ -149,7 +187,12 @@ export function BookReader({ bookId }: { bookId: string }) {
 
   return (
     <div className="screen reader">
-      <Header title={book.title} onBack={() => go({ name: 'books' })} speak={text} />
+      <Header title={book.title} onBack={() => { if (!recording) go({ name: 'books' }); }}>
+        {canRecord() && (
+          <button type="button" className={`btn h-12 w-12 shrink-0 ${studio ? 'btn-on' : ''}`} aria-label="목소리 녹음" aria-pressed={studio} disabled={!!recording} onClick={() => { sfx('tap'); setNote(''); setStudio(!studio); }}>🎙️</button>
+        )}
+        <Btn onClick={() => void read()} icon="speaker" label="다시 듣기" className="h-12 w-12 shrink-0" />
+      </Header>
       <div
         key={page}
         className="bookpage"
@@ -171,6 +214,14 @@ export function BookReader({ bookId }: { bookId: string }) {
           </>
         )}
       </div>
+      {studio && (
+        <div className="studiobar">
+          <button type="button" className={`mini ${recording ? 'danger' : ''}`} onClick={() => void toggleRecord()}>{recording ? '⏹ 녹음 끝내기' : mine ? '⏺ 다시 녹음' : '⏺ 이 쪽 녹음'}</button>
+          {mine && !recording && <button type="button" className="mini" onClick={() => { unlockAudio(); void playRecording(mine); }}>▶ 듣기</button>}
+          {mine && !recording && <button type="button" className="mini" onClick={() => void repo.deleteImage(recKey).then(() => { setSaved((n) => n + 1); setNote('지웠어요.'); })}>지우기</button>}
+          <span className="muted" role="status">{note}</span>
+        </div>
+      )}
       <div className="travelbar">
         <Btn onClick={() => turn(-1)} icon="back" label="이전 쪽" disabled={page < 0} className="h-14 w-14" />
         {page >= book.pages.length ? (

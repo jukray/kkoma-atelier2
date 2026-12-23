@@ -35,6 +35,14 @@ async function main() {
 
   // 옷장
   await tap('펫 키우기');
+  await tap('밥 주기');
+  await shot('00-food');
+  await tap(/식사/);
+  await tap(/주먹밥/);
+  await wait(3600);
+  await tap('물 마시기');
+  await tap(/우유/);
+  await wait(3200);
   await tap('👒 옷장');
   await tap('고깔모자');
   await tap('안경');
@@ -74,12 +82,16 @@ async function main() {
   // 모험
   await tap('모험 떠나기');
   await shot('06-adventure');
-  for (const [world, first] of [['산호바다', '산호'], ['별빛 우주', '우주선 타기'], ['신나는 놀이터', '미끄럼틀']] as const) {
+  for (const [world, first] of [['산호바다', '산호'], ['별빛 우주', '우주선 타기'], ['신나는 놀이터', '미끄럼틀'], ['공룡 숲', '커다란 잎'], ['눈꽃 마을', '썰매'], ['과자 나라', '막대사탕'], ['구름 하늘', '구름 점프']] as const) {
     await tap(new RegExp(world));
     await wait(1500);
     await tap(first);
     await shot(`07-${world}`);
     await tap(/^친구 /);
+    await page.locator('.quest').waitFor();
+    await shot(`18-${world}-quest`);
+    await page.locator('.quest button[data-want="true"]').tap({ force: true });
+    await wait(400);
     for (let i = 0; i < 3; i++) await tap(/^숨은 /);
     await btn('좋아!').waitFor();
     await shot(`08-${world}-reward`);
@@ -113,6 +125,21 @@ async function main() {
             await page.locator('.floater').first().dispatchEvent('click');
             await wait(100);
           }
+        } else if (await page.locator('.numbtn').count()) {
+          for (let i = 0; i < 3; i++) {
+            await page.locator('.numbtn[data-ok="true"]').tap({ force: true });
+            await wait(400);
+          }
+        } else if (await page.locator('.pads').count()) {
+          for (let round = 0; round < 3; round++) {
+            await page.locator('.pads[data-ready="true"]').waitFor();
+            const seq = (await page.locator('.pads').getAttribute('data-seq'))!;
+            for (const d of seq) {
+              await page.locator('.pad').nth(+d).tap({ force: true });
+              await wait(300);
+            }
+            await wait(600);
+          }
         } else {
           const r = (await page.locator('.digarea').boundingBox())!;
           await touch('touchStart', r.x + 10, r.y + 10);
@@ -139,15 +166,16 @@ async function main() {
   await shot('10-story-world');
   await tap(/산호바다/);
   await tap(/보물 찾기/);
+  await tap(/쿠키/);
   await tap(/뽀글 물고기/);
   await tap(/춤추기/);
   await shot('11-story-title');
   await tap('📖 책 만들기');
   await shot('12-book-cover');
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 9; i++) {
     await tap('다음 쪽');
     await wait(400);
-    if (i <= 5) await shot(`13-page${i}`);
+    if (i <= 8) await shot(`13-page${i}`);
   }
   await page.reload();
   await btn('동화책 보관함').waitFor();

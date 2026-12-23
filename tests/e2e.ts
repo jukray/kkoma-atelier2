@@ -157,7 +157,7 @@ async function main() {
   const full = await gauge('배부름');
   await click('밥 주기');
   await shot('13-food');
-  await click('사과');
+  await page.getByRole('button', { name: /사과/ }).tap();
   await wait(1300);
   await shot('14-eating');
   await wait(3800);
@@ -187,6 +187,7 @@ async function main() {
   await page.getByRole('button', { name: /깨우기/ }).tap();
   await wait(2300);
   await click('물 마시기');
+  await page.getByRole('button', { name: /우유/ }).tap();
   await wait(5000);
 
   // 홈, 보관함, 부모 메뉴

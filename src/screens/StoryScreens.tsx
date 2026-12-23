@@ -57,18 +57,29 @@ export function StoryMaker() {
     else go({ name: 'home' });
   };
 
-  const make = async () => {
+  const save = async (hero: Pet, w: WorldId, t: ThemeId, answers: number[], name = '') => {
     if (saving.current) return;
     saving.current = true;
-    const req = { petName: pet!.name, world: world!, theme: theme!, picks };
+    const req = { petName: hero.name, world: w, theme: t, picks: answers, seed: (Math.random() * 1e9) | 0 };
     const book: Book = {
-      id: newId('book'), createdAt: Date.now(), title: title.trim() || localStoryWriter.title(req),
-      hero: { petId: pet!.id, name: pet!.name, sprite: pet!.sprite, face: pet!.face, outfit: { ...pet!.outfit } },
+      id: newId('book'), createdAt: Date.now(), title: name.trim() || localStoryWriter.title(req),
+      hero: { petId: hero.id, name: hero.name, sprite: hero.sprite, face: hero.face, outfit: { ...hero.outfit } },
       pages: localStoryWriter.write(req),
     };
     await repo.saveBook(book);
     sfx('fanfare');
     go({ name: 'read', bookId: book.id });
+  };
+  const make = () => save(pet!, world!, theme!, picks, title);
+
+  /** 장소, 주제, 선택지를 모두 뽑아 바로 만듭니다. */
+  const surprise = async () => {
+    unlockAudio();
+    const any = <T,>(a: readonly T[]) => a[(Math.random() * a.length) | 0]!;
+    const hero = pet ?? any(pets!);
+    const w = any(WORLDS).id;
+    const t = any(THEMES).id;
+    await save(hero, w, t, localStoryWriter.questions({ world: w, theme: t }).map((q) => (Math.random() * q.choices.length) | 0));
   };
 
   const choose = (label: string, fn: () => void) => () => {
@@ -99,15 +110,28 @@ export function StoryMaker() {
               ))}
             </div>
           )}
-          {step === 'world' && WORLDS.map((w) => (
-            <button key={w.id} type="button" className="pick" style={{ background: w.color }} onClick={choose(w.name, () => setWorld(w.id))}><b>{w.emoji}</b>{w.name}</button>
-          ))}
-          {step === 'theme' && THEMES.map((t) => (
-            <button key={t.id} type="button" className="pick" onClick={choose(t.name, () => setTheme(t.id))}><b>{t.emoji}</b>{t.name}</button>
-          ))}
+          {step === 'pet' || step === 'title' ? null : <p className="muted">{step === 'world' ? `${WORLDS.length}곳 중에서 골라요` : ''}</p>}
+          {step === 'world' && (
+            <div className="pickgrid">
+              {WORLDS.map((w) => (
+                <button key={w.id} type="button" className="pick tall" style={{ background: w.color }} onClick={choose(w.name, () => setWorld(w.id))}><b>{w.emoji}</b>{w.name}</button>
+              ))}
+            </div>
+          )}
+          {step === 'theme' && (
+            <div className="pickgrid">
+              {THEMES.map((t) => (
+                <button key={t.id} type="button" className="pick tall" onClick={choose(t.name, () => setTheme(t.id))}><b>{t.emoji}</b>{t.name}</button>
+              ))}
+            </div>
+          )}
           {step === 'ask' && questions[picks.length]!.choices.map((c, i) => (
             <button key={c.label} type="button" className="pick tall" onClick={choose(c.label, () => setPicks([...picks, i]))}><b>{c.emoji}</b>{c.label}</button>
           ))}
+          {step === 'pet' && pets && pets.length > 0 && (
+            <button type="button" className="cta magic" onClick={() => void surprise()}>🎲 깜짝 동화책</button>
+          )}
+          {step === 'world' && <button type="button" className="cta magic" onClick={() => void surprise()}>🎲 깜짝 동화책</button>}
           {step === 'title' && (
             <>
               <input className="nameinput" aria-label="동화책 제목" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} />

@@ -18,7 +18,7 @@ export type Route =
   | { name: 'house' }
   | { name: 'dress'; petId: string }
   | { name: 'adventure' }
-  | { name: 'world'; world: 'sea' | 'space' | 'park'; petId: string }
+  | { name: 'world'; world: import('../content/worlds').WorldId; petId: string }
   | { name: 'storyNew' }
   | { name: 'books' }
   | { name: 'read'; bookId: string };

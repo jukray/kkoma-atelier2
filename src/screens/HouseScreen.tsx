@@ -81,7 +81,7 @@ export function HouseScreen() {
     clear();
     setBubble('');
     setMood('walk');
-    setAt([f.x, Math.min(96, f.y + 2)]);
+    setAt([Math.max(28, Math.min(72, f.x)), Math.min(96, f.y + 4)]);
     timers.current.push(setTimeout(() => {
       setMood(u.mood);
       setBubble(u.say);
@@ -156,7 +156,7 @@ export function HouseScreen() {
         {pet && !edit && (
           <div className="housepet" style={{ left: `${at[0]}%`, top: `${at[1]}%`, zIndex: Math.round(at[1]) + 1 }}>
             {bubble && <p className="speech">{bubble}</p>}
-            <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(width * 0.3 * growth(pet).scale)} />
+            <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(width * 0.52 * growth(pet).scale)} />
           </div>
         )}
         {pet === null && !edit && <p className="houseempty">그림으로 친구를 만들면 여기에서 살아요</p>}

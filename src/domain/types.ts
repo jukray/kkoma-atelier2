@@ -1,3 +1,4 @@
+import type { WorldId } from '../content/worlds';
 // 도메인 타입. 좌표는 모두 1000 x 1000 논리 좌표계를 씁니다.
 export const LOGICAL = 1000;
 
@@ -119,7 +120,7 @@ export interface HouseState {
 
 export interface BookPage {
   text: string;
-  world: 'sea' | 'space' | 'park';
+  world: WorldId;
   spot: number;
   mood: 'walk' | 'happy' | 'play' | 'pat' | 'sleep';
   props: string[];

@@ -39,7 +39,7 @@ async function main() {
   await tap(a, '구경 친구');
   await a.getByRole('button', { name: /쓰다듬기$/ }).waitFor();
   await tap(a, '나의 동화책');
-  for (const n of [/산호바다/, /새 친구/, /뽀글/, /춤추기/, '📖 책 만들기']) await tap(a, n);
+  for (const n of [/산호바다/, /새 친구/, /쿠키/, /뽀글/, /춤추기/, '📖 책 만들기']) await tap(a, n);
   await tap(a, '다음 쪽');
   await tap(a, '목소리 녹음');
   await tap(a, '⏺ 이 쪽 녹음');

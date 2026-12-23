@@ -1,6 +1,7 @@
 // 펫 돌보기: 밥, 물, 씻기, 놀기, 잠, 쓰다듬기
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/context';
+import { DRINKS, FOOD_GROUPS, favoriteFood, type Food } from '../content/foods';
 import { Icon, type IconName } from '../components/icons';
 import { PetView, type Mood } from '../components/PetView';
 import { Btn, Header, josa } from '../components/ui';
@@ -10,20 +11,13 @@ import type { CareAction, Pet, PetStats } from '../domain/types';
 import { sfx, unlockAudio } from '../services/audio';
 import { say } from '../services/speech';
 
-type Mode = 'free' | 'choose' | 'eating' | 'drinking' | 'washing' | 'rinsing' | 'playing' | 'sleeping' | 'petting';
+type Mode = 'free' | 'choose' | 'choosedrink' | 'eating' | 'drinking' | 'washing' | 'rinsing' | 'playing' | 'sleeping' | 'petting';
 
 const GAUGES: { key: keyof PetStats; icon: IconName; label: string; color: string }[] = [
   { key: 'full', icon: 'bowl', label: '배부름', color: '#ff9a4d' },
   { key: 'clean', icon: 'drop', label: '깨끗함', color: '#59c3f5' },
   { key: 'happy', icon: 'heart', label: '행복', color: '#ff6f91' },
   { key: 'energy', icon: 'bolt', label: '기운', color: '#ffcc33' },
-];
-
-const FOODS = [
-  { id: 'apple', name: '사과', emoji: '🍎' },
-  { id: 'cookie', name: '쿠키', emoji: '🍪' },
-  { id: 'carrot', name: '당근', emoji: '🥕' },
-  { id: 'berry', name: '딸기', emoji: '🍓' },
 ];
 
 interface Particle {
@@ -42,6 +36,7 @@ export function CareScreen({ petId }: { petId: string }) {
   const [mode, setMode] = useState<Mode>('free');
   const [mood, setMood] = useState<Mood>('idle');
   const [food, setFood] = useState('');
+  const [group, setGroup] = useState('fruit');
   const [bubble, setBubble] = useState('');
   const [parts, setParts] = useState<Particle[]>([]);
   const [hits, setHits] = useState(0);
@@ -126,7 +121,8 @@ export function CareScreen({ petId }: { petId: string }) {
     setMood('idle');
     say('무엇을 먹을까요?');
   };
-  const feed = (f: (typeof FOODS)[number]) => {
+  const feed = (f: Food) => {
+    const love = favoriteFood(pet.id).name === f.name;
     setFood(f.emoji);
     setMode('eating');
     setMood('idle');
@@ -139,10 +135,17 @@ export function CareScreen({ petId }: { petId: string }) {
     });
     later(3100, () => {
       setFood('');
-      finish('feed', `냠냠! ${f.name} 맛있다!`);
+      if (love) for (let i = 0; i < 14; i++) later(i * 90, () => add({ x: 20 + Math.random() * 60, y: 20 + Math.random() * 50, s: 20 + Math.random() * 18, kind: 'heart' }, 1400));
+      finish('feed', love ? `우와! 내가 제일 좋아하는 ${f.name}!` : `냠냠! ${f.name} 맛있다!`);
     });
   };
-  const drink = () => {
+  const startDrink = () => {
+    setMode('choosedrink');
+    setMood('idle');
+    say('무엇을 마실까요?');
+  };
+  const drink = (d: Food) => {
+    setFood(d.emoji);
     setMode('drinking');
     setMood('idle');
     later(600, () => {
@@ -150,7 +153,10 @@ export function CareScreen({ petId }: { petId: string }) {
       sfx('gulp');
       later(900, () => sfx('gulp'));
     });
-    later(2700, () => finish('drink', '꿀꺽꿀꺽, 시원해!'));
+    later(2700, () => {
+      setFood('');
+      finish('drink', `꿀꺽꿀꺽, ${d.name} 시원해!`);
+    });
   };
   const startWash = () => {
     counter.current = 0;
@@ -257,7 +263,7 @@ export function CareScreen({ petId }: { petId: string }) {
 
   const actions: { id: CareAction; icon: IconName; label: string; act: () => void }[] = [
     { id: 'feed', icon: 'food', label: '밥 주기', act: startFeed },
-    { id: 'drink', icon: 'water', label: '물 마시기', act: drink },
+    { id: 'drink', icon: 'water', label: '물 마시기', act: startDrink },
     { id: 'wash', icon: 'wash', label: '씻기기', act: startWash },
     { id: 'play', icon: 'ball', label: '놀아주기', act: startPlay },
     { id: 'sleep', icon: 'sleep', label: '재우기', act: sleep },
@@ -299,7 +305,7 @@ export function CareScreen({ petId }: { petId: string }) {
         </div>
 
         {mode === 'eating' && <span className="morsel" aria-hidden="true">{food}</span>}
-        {mode === 'drinking' && <span className="cup" aria-hidden="true"><Icon name="water" size={72} /></span>}
+        {mode === 'drinking' && <span className="cup emoji-cup" aria-hidden="true">{food}</span>}
         {mode === 'playing' && (
           <button type="button" className={`ball ${flying ? 'throw' : ''}`} aria-label="공 던지기" onPointerDown={(e) => e.stopPropagation()} onClick={throwBall}>
             <Icon name="ball" size={76} />
@@ -314,15 +320,23 @@ export function CareScreen({ petId }: { petId: string }) {
       </div>
 
       <div className="actions">
-        {mode === 'choose' ? (
-          <>
-            {FOODS.map((f) => (
-              <Btn key={f.id} onClick={() => feed(f)} label={f.name} show className="action food">
-                <b className="emoji">{f.emoji}</b>
-              </Btn>
-            ))}
-            <Btn onClick={() => setMode('free')} icon="back" label="그만" show className="action" size={28} />
-          </>
+        {mode === 'choose' || mode === 'choosedrink' ? (
+          <div className="foodpicker">
+            <div className="foodtabs">
+              {mode === 'choose' && FOOD_GROUPS.map((g) => (
+                <button key={g.id} type="button" className={`cat ${group === g.id ? 'cat-on' : ''}`} aria-pressed={group === g.id} onClick={() => { sfx('tap'); setGroup(g.id); say(g.name); }}>{g.emoji} {g.name}</button>
+              ))}
+              <Btn onClick={() => setMode('free')} icon="back" label="그만" className="foodback" size={22} />
+            </div>
+            <div className="foodgrid">
+              {(mode === 'choose' ? FOOD_GROUPS.find((g) => g.id === group)!.foods : DRINKS).map((f) => (
+                <button key={f.name} type="button" className="fooditem" onClick={() => (mode === 'choose' ? feed(f) : drink(f))}>
+                  <b>{f.emoji}</b>
+                  <span>{f.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         ) : mode === 'sleeping' ? (
           <button type="button" className="cta wake" onClick={wake}><Icon name="sparkle" size={30} /> 깨우기</button>
         ) : mode === 'washing' ? (

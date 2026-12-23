@@ -425,3 +425,42 @@
 @layer components {
   .savewarn { position: absolute; top: env(safe-area-inset-top); left: 8px; right: 8px; z-index: 60; padding: 6px 10px; background: #fff0c2; border: 2px solid var(--ink); border-radius: 12px; font-size: 0.8rem; }
 }
+
+@layer components {
+  .foodpicker { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .foodtabs { display: flex; gap: 5px; align-items: stretch; }
+  .foodtabs .cat { flex: 1; flex-direction: row; justify-content: center; gap: 3px; min-height: 38px; white-space: nowrap; font-size: 0.78rem; }
+  .foodtabs .foodback { margin-left: auto; min-width: 42px; }
+  .foodgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .fooditem { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 62px; background: var(--white); border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 0 3px 0 var(--ink); font-size: 0.72rem; white-space: nowrap; }
+  .fooditem b { font-size: 1.9rem; line-height: 1.15; }
+  .emoji-cup { font-size: 3.6rem; }
+
+  .worlds { display: grid; grid-template-rows: none; grid-template-columns: 1fr 1fr; grid-auto-rows: 172px; overflow-y: auto; touch-action: pan-y; }
+  .worldcard span { font-size: 1rem; padding: 3px 10px; }
+  .worldcard em { position: absolute; left: 0; right: 0; top: 8px; display: flex; justify-content: center; gap: 4px; font-style: normal; }
+  .worldcard em i { display: grid; place-items: center; width: 30px; height: 30px; background: var(--white); border: 2px solid var(--ink); border-radius: 50%; font-style: normal; font-size: 1rem; }
+
+  .quest { position: absolute; z-index: 9; left: 10px; right: 10px; top: 10px; padding: 8px; text-align: center; background: var(--white); border: 3px solid var(--ink); border-radius: 20px; animation: pop 0.25s ease-out; }
+  .quest div { display: flex; justify-content: center; gap: 12px; margin-top: 6px; }
+  .quest button { width: 66px; height: 60px; font-size: 2.2rem; background: var(--bg); border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 0 3px 0 var(--ink); }
+  .countbox { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px; min-height: 180px; padding: 12px; font-size: 3rem; line-height: 1; background: #c6e6ff; border: 3px solid var(--ink); border-radius: 18px; }
+  .choices3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .numbtn { min-height: 76px; font-size: 2.4rem; background: var(--white); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); }
+  .shadowbox { display: grid; place-items: center; min-height: 180px; background: #fff0c2; border: 3px solid var(--ink); border-radius: 18px; }
+  .shadowbox span { font-size: 7rem; line-height: 1; filter: brightness(0); opacity: 0.75; }
+  .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pad { aspect-ratio: 1.3; font-size: 2.4rem; border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 4px 0 var(--ink); opacity: 0.62; }
+  .pad.lit { opacity: 1; transform: scale(1.06); box-shadow: 0 0 0 5px #fff, 0 0 18px 10px #ffe680; }
+  .snowfall { animation: snowfall 9s linear infinite; }
+  .drifting { animation: bob 5s ease-in-out infinite; }
+  @media (orientation: landscape) { .worlds { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 140px; } }
+}
+@keyframes snowfall { from { translate: 0 -60px; } to { translate: 20px 180px; } }
+
+@layer components {
+  .pickgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(100%, 360px); }
+  .pickgrid .pick { width: 100%; min-height: 104px; font-size: 1.05rem; }
+  .pickgrid .pick b { font-size: 2.8rem; }
+  .booktext { font-size: 1.1rem; }
+}

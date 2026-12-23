@@ -30,9 +30,10 @@ export function AdventureScreen() {
       ) : (
         <div className="worlds">
           {WORLDS.map((w) => (
-            <button key={w.id} type="button" className="worldcard" disabled={!pet} onClick={() => { unlockAudio(); sfx('fanfare'); go({ name: 'world', world: w.id, petId: pet!.id }); }}>
-              <Scene world={w.id} spot={0} />
+            <button key={w.id} type="button" className="worldcard" aria-label={w.name} disabled={!pet} onClick={() => { unlockAudio(); sfx('fanfare'); go({ name: 'world', world: w.id, petId: pet!.id }); }}>
+              <Scene world={w.id} spot={w.id === 'sky' ? 1 : 0} />
               <span><b>{w.emoji}</b> {w.name}</span>
+              <em aria-hidden="true">{w.spots.map((s) => <i key={s.name}>{settings.friends.includes(s.friend.name) ? s.friend.emoji : '❔'}</i>)}</em>
             </button>
           ))}
         </div>
@@ -41,12 +42,19 @@ export function AdventureScreen() {
   );
 }
 
-/** 장소마다 숨은 물건 위치 */
-const HIDDEN: [number, number][][] = [
-  [[10, 80], [88, 56], [46, 20]],
-  [[88, 86], [12, 22], [60, 44]],
-  [[52, 90], [90, 40], [10, 46]],
-];
+/** 숨은 물건은 갈 때마다 다른 곳에 있습니다. 친구·펫·놀잇감에 가려지는 자리는 뺍니다. */
+const HIDING: [number, number][] = [[10, 80], [88, 56], [46, 16], [12, 18], [62, 44], [90, 40], [10, 46], [36, 36], [66, 12], [60, 66], [30, 14], [86, 14], [12, 62], [52, 30], [88, 26], [34, 56]];
+const hide = (spots: World['spots']) => {
+  const used = new Set<string>();
+  return spots.map((s) => {
+    const free = shuffle([...HIDING]).filter((h) => !used.has(String(h)) && s.things.every((t) => Math.abs(t.x - h[0]) > 15 || Math.abs(t.y - h[1]) > 10));
+    const three = free.slice(0, 3);
+    three.forEach((h) => used.add(String(h)));
+    return three;
+  });
+};
+/** 친구가 부탁하는 물건 */
+const WANTS: [string, string][] = [['🍎', '사과'], ['🌸', '꽃'], ['🎈', '풍선'], ['⚽', '공'], ['🎁', '선물'], ['🍪', '쿠키'], ['📕', '책'], ['🧸', '곰 인형'], ['🔔', '종'], ['🍌', '바나나']];
 
 export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: string }) {
   const { repo, update, go } = useApp();
@@ -63,6 +71,9 @@ export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: strin
   const got = useRef<Set<string>>(new Set());
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const here = world.spots[spot]!;
+  const [hidden] = useState(() => hide(world.spots));
+  const [quest, setQuest] = useState<{ want: [string, string]; choices: [string, string][] } | null>(null);
+  const helped = useRef(new Set<number>());
 
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
   const talk = (text: string, ms = 2600) => {
@@ -136,12 +147,38 @@ export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: strin
       setMet([...met, spot]);
       update((s) => ({ friends: [...new Set([...s.friends, here.friend.name])] }));
     }
+    // 인사한 뒤에는 작은 부탁을 합니다.
+    if (!helped.current.has(spot) && !quest) {
+      const choices = shuffle([...WANTS]).slice(0, 3);
+      const want = choices[(Math.random() * 3) | 0]!;
+      later(1900, () => {
+        setQuest({ want, choices });
+        say(`${want[1]} 좀 가져다줄래?`);
+      });
+    }
+  };
+  const answer = (c: [string, string]) => {
+    if (!quest) return;
+    if (c[1] !== quest.want[1]) {
+      sfx('boing');
+      const batchim = (w: string) => (w.charCodeAt(w.length - 1) - 0xac00) % 28 !== 0;
+      return say(`그건 ${c[1]}${batchim(c[1]) ? '이야' : '야'}. ${quest.want[1]}${batchim(quest.want[1]) ? '을' : '를'} 찾아 줘`);
+    }
+    helped.current.add(spot);
+    setQuest(null);
+    sfx('fanfare');
+    setMood('happy');
+    talk('고마워! 넌 정말 친절해');
+    later(2200, () => setMood('idle'));
+    // 부탁을 두 번 들어줄 때마다 선물
+    if (helped.current.size % 2 === 0) later(1200, give);
   };
 
   const travel = (d: number) => {
     unlockAudio();
     sfx('pop');
     setBubble('');
+    setQuest(null);
     setSpot(spot + d);
   };
 
@@ -158,7 +195,7 @@ export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: strin
             {t.emoji}
           </button>
         ))}
-        {HIDDEN[spot]!.map(([x, y], i) => {
+        {hidden[spot]!.map(([x, y], i) => {
           const key = `${spot}:${i}`;
           return found.includes(key) ? null : (
             <button key={key} type="button" className="hidden-thing" aria-label={`숨은 ${world.treasure.name}`} style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 0.6}s` }} onClick={() => collect(key)}>
@@ -174,6 +211,14 @@ export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: strin
           <div key={`pet-${spot}`} className={`traveler ${move}`}>
             {bubble && <p className="speech">{bubble}</p>}
             <PetView sprite={pet.sprite} face={pet.face} outfit={pet.outfit} mood={mood} size={Math.round(130 * growth(pet).scale)} />
+          </div>
+        )}
+        {quest && (
+          <div className="quest" role="group" aria-label="친구의 부탁">
+            <p>{here.friend.emoji} {quest.want[1]} 좀 가져다줄래?</p>
+            <div>
+              {quest.choices.map((c) => <button key={c[1]} type="button" data-want={c[1] === quest.want[1]} aria-label={`${c[1]} 주기`} onClick={() => answer(c)}>{c[0]}</button>)}
+            </div>
           </div>
         )}
       </div>
@@ -218,9 +263,15 @@ const shuffle = <T,>(a: T[]) => {
 };
 
 function Game({ id, world, onWin, onClose }: { id: GameId; world: World; onWin: () => void; onClose: () => void }) {
-  const title = id === 'pairs' ? '같은 그림 찾기' : id === 'catch' ? `${world.treasure.name} 모으기` : '살살 파 보기';
-  const help = id === 'pairs' ? '똑같은 그림 두 개를 찾아 보세요' : id === 'catch' ? '둥실둥실 떠다니는 것을 눌러 주세요' : '손가락으로 문질러 보물을 찾아요';
-  useEffect(() => say(help), []);
+  const [title, help] = {
+    pairs: ['같은 그림 찾기', '똑같은 그림 두 개를 찾아 보세요'],
+    catch: [`${world.treasure.name} 모으기`, '둥실둥실 떠다니는 것을 눌러 주세요'],
+    dig: ['살살 파 보기', '손가락으로 문질러 보물을 찾아요'],
+    count: ['몇 개일까', '모두 몇 개인지 세어 보세요'],
+    shadow: ['그림자 맞추기', '그림자의 주인을 찾아 보세요'],
+    melody: ['따라 누르기', '반짝이는 순서대로 눌러 보세요'],
+  }[id];
+  useEffect(() => say(help!), []);
   return (
     <div className="scrim center" role="dialog" aria-label={title}>
       <div className="gamebox">
@@ -231,6 +282,9 @@ function Game({ id, world, onWin, onClose }: { id: GameId; world: World; onWin: 
         {id === 'pairs' && <Pairs world={world} onWin={onWin} />}
         {id === 'catch' && <Catch world={world} onWin={onWin} />}
         {id === 'dig' && <Dig world={world} onWin={onWin} />}
+        {id === 'count' && <Count world={world} onWin={onWin} />}
+        {id === 'shadow' && <Shadow world={world} onWin={onWin} />}
+        {id === 'melody' && <Melody onWin={onWin} />}
       </div>
     </div>
   );
@@ -324,5 +378,113 @@ function Dig({ world, onWin }: { world: World; onWin: () => void }) {
         {Array.from({ length: N }, (_, i) => <i key={i} data-cell={i} className={cleared.includes(i) ? 'gone' : ''} />)}
       </div>
     </div>
+  );
+}
+
+function Count({ world, onWin }: { world: World; onWin: () => void }) {
+  const make = () => {
+    const n = 2 + ((Math.random() * 5) | 0);
+    const choices = shuffle([n, n + 1, n > 2 ? n - 1 : n + 2]);
+    return { n, choices };
+  };
+  const [round, setRound] = useState(0);
+  const [q, setQ] = useState(make);
+  const [shake, setShake] = useState(false);
+  const pick = (v: number) => {
+    if (v !== q.n) {
+      sfx('boing');
+      say('다시 한 번 세어 볼까?');
+      setShake(true);
+      return setTimeout(() => setShake(false), 500);
+    }
+    sfx('sparkle');
+    say(`맞았어, ${['', '한 개', '두 개', '세 개', '네 개', '다섯 개', '여섯 개', '일곱 개'][v]!}!`);
+    if (round >= 2) return setTimeout(onWin, 800);
+    setRound(round + 1);
+    setQ(make());
+  };
+  return (
+    <>
+      <div className={`countbox ${shake ? 'shake' : ''}`}>{Array.from({ length: q.n }, (_, i) => <span key={i}>{world.treasure.emoji}</span>)}</div>
+      <div className="choices3">
+        {q.choices.map((v) => <button key={v} type="button" className="numbtn" data-ok={v === q.n} onClick={() => pick(v)}>{v}</button>)}
+      </div>
+    </>
+  );
+}
+
+function Shadow({ world, onWin }: { world: World; onWin: () => void }) {
+  const pool = [...new Set(world.spots.flatMap((s) => [s.friend.emoji, ...s.things.map((t) => t.emoji)]))];
+  const make = () => {
+    const choices = shuffle([...pool]).slice(0, 3);
+    return { choices, target: choices[(Math.random() * 3) | 0]! };
+  };
+  const [round, setRound] = useState(0);
+  const [q, setQ] = useState(make);
+  const pick = (e: string) => {
+    if (e !== q.target) {
+      sfx('boing');
+      return say('모양을 잘 보고 다시 골라 볼까?');
+    }
+    sfx('sparkle');
+    say('딩동댕!');
+    if (round >= 2) return setTimeout(onWin, 800);
+    setRound(round + 1);
+    setQ(make());
+  };
+  return (
+    <>
+      <div className="shadowbox"><span>{q.target}</span></div>
+      <div className="choices3">
+        {q.choices.map((e) => <button key={e} type="button" className="numbtn" data-ok={e === q.target} onClick={() => pick(e)}>{e}</button>)}
+      </div>
+    </>
+  );
+}
+
+const PADS = [['#ff7a6b', '🔴', 523], ['#ffd95a', '🟡', 659], ['#6fce8d', '🟢', 784], ['#69b8f5', '🔵', 988]] as const;
+
+function Melody({ onWin }: { onWin: () => void }) {
+  const [seq, setSeq] = useState(() => [(Math.random() * 4) | 0, (Math.random() * 4) | 0]);
+  const [lit, setLit] = useState(-1);
+  const [step, setStep] = useState(0);
+  const [showing, setShowing] = useState(true);
+  const [replay, setReplay] = useState(0);
+  useEffect(() => {
+    setShowing(true);
+    setStep(0);
+    const ids = seq.map((pad, i) => [
+      setTimeout(() => { setLit(pad); sfx(pad % 2 ? 'pop' : 'tap'); }, 700 + i * 750),
+      setTimeout(() => setLit(-1), 700 + i * 750 + 450),
+    ]).flat();
+    ids.push(setTimeout(() => setShowing(false), 700 + seq.length * 750));
+    return () => ids.forEach(clearTimeout);
+  }, [seq, replay]);
+  const press = (i: number) => {
+    if (showing) return;
+    setLit(i);
+    setTimeout(() => setLit(-1), 220);
+    sfx(i % 2 ? 'pop' : 'tap');
+    if (seq[step] !== i) {
+      say('한 번 더 보여 줄게');
+      setShowing(true);
+      return setTimeout(() => setReplay((n) => n + 1), 700);
+    }
+    if (step + 1 < seq.length) return setStep(step + 1);
+    sfx('sparkle');
+    setShowing(true);
+    if (seq.length >= 4) return setTimeout(onWin, 700);
+    say('잘했어! 하나 더');
+    setTimeout(() => setSeq([...seq, (Math.random() * 4) | 0]), 900);
+  };
+  return (
+    <>
+      <p className="hint">{showing ? '잘 보세요' : '이제 눌러 보세요'}</p>
+      <div className="pads" data-seq={seq.join('')} data-ready={!showing}>
+        {PADS.map(([color, mark], i) => (
+          <button key={mark} type="button" className={`pad ${lit === i ? 'lit' : ''}`} style={{ background: color }} aria-label={`${i + 1}번 버튼`} onClick={() => press(i)}>{mark}</button>
+        ))}
+      </div>
+    </>
   );
 }

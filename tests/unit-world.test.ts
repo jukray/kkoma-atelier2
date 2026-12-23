@@ -29,9 +29,9 @@ test('보상은 중복되지 않고 모든 물건을 모을 수 있다', () => {
 test('모든 조합의 동화가 5쪽으로 만들어진다', () => {
   for (const w of WORLDS)
     for (const t of THEMES)
-      for (const picks of [[0, 0], [1, 1]]) {
+      for (const picks of [[0, 0, 0], [1, 2, 1], [2, 1, 2]]) {
         const pages = localStoryWriter.write({ petName: '용용', world: w.id, theme: t.id, picks });
-        assert.equal(pages.length, 5);
+        assert.equal(pages.length, 8);
         for (const p of pages) assert.ok(p.text && !/undefined/.test(p.text), p.text);
       }
 });

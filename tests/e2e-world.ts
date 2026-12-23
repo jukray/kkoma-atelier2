@@ -30,7 +30,7 @@ async function main() {
 
   (globalThis as any).__shot = () => shot('fail');
   await page.goto('http://localhost:4177/');
-  await tap('구경 친구 만나기');
+  await tap('구경 친구');
   await btn(/쓰다듬기$/).waitFor();
 
   // 옷장

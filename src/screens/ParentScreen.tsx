@@ -54,13 +54,13 @@ export function Gate({ onPass }: { onPass: () => void }) {
 }
 
 function Panel() {
-  const { repo, sync, settings, update, reloadSettings, go } = useApp();
-  const [newName, setNewName] = useState('');
+  const { repo, settings, update, reloadSettings, go } = useApp();
   const [arts, setArts] = useState<Artwork[]>([]);
   const [pets, setPets] = useState<Pet[]>([]);
   const [books, setBooks] = useState<{ id: string; title: string }[]>([]);
   const [confirm, setConfirm] = useState('');
   const [note, setNote] = useState('');
+  const [ready, setReady] = useState<{ name: string; blob: Blob } | null>(null);
   const refresh = async () => {
     setArts(await repo.listArtworks());
     setPets(await repo.listPets());
@@ -79,10 +79,19 @@ function Panel() {
     const ext = url.startsWith('data:image/png') ? 'png' : 'jpg';
     setNote(outcomeText[await saveFile(`${safeName(a.name)}.${ext}`, dataUrlToBlob(url))]);
   };
+  // 아이폰의 공유 창은 버튼을 누른 직후에만 열려서, 파일 만들기와 저장을 나눕니다.
   const backup = async () => {
+    setNote('파일을 만드는 중이에요.');
     const json = JSON.stringify(await exportBackup(repo));
-    const date = new Date().toISOString().slice(0, 10);
-    setNote(outcomeText[await saveFile(`kkoma-backup-${date}.json`, new Blob([json], { type: 'application/json' }))]);
+    const date = new Date().toLocaleDateString('sv-SE');
+    const name = settings.childName ? safeName(settings.childName) : '작업실';
+    setReady({ name: `꼬마아틀리에_${name}_${date}.json`, blob: new Blob([json], { type: 'application/json' }) });
+    setNote('파일이 준비됐어요. "파일 저장하기"를 눌러 주세요.');
+  };
+  const share = async () => {
+    if (!ready) return;
+    setNote(outcomeText[await saveFile(ready.name, ready.blob)]);
+    setReady(null);
   };
   const restore = async (file?: File) => {
     if (!file) return;
@@ -90,6 +99,7 @@ function Panel() {
       const r = await importBackup(repo, JSON.parse(await file.text()));
       await reloadSettings();
       await refresh();
+      setReady(null);
       setNote(`그림 ${r.artworks}개, 펫 ${r.pets}마리를 가져왔어요.`);
     } catch {
       setNote('꼬마 아틀리에 백업 파일이 아니에요.');
@@ -104,27 +114,21 @@ function Panel() {
       {!repo.persistent && <p className="note warn">이 브라우저에서는 저장이 유지되지 않아요. 앱을 닫기 전에 백업해 주세요.</p>}
 
       <section className="panel">
-        <h2>아이 프로필</h2>
-        {sync ? (
-          <>
-            <p>
-              <b>{settings.childName}</b> 이름으로 클라우드에 저장해요. 다른 기기에서도 같은 이름을 넣으면 이어서 할 수 있어요.
-            </p>
-            <p className="muted">{sync.status === 'saved' ? '모두 저장됐어요.' : sync.status === 'offline' ? `연결되지 않아 ${sync.pending}개가 대기 중이에요.` : '저장하는 중이에요.'}</p>
-            <Btn onClick={() => void sync.sync()} label="지금 동기화" show className="wide" />
-            <label htmlFor="child-name">다른 이름으로 바꾸기</label>
-            <input id="child-name" className="field" value={newName} maxLength={20} onChange={(e) => setNewName(e.target.value)} />
-            <button type="button" className="mini" disabled={!newName.trim()} onClick={() => twice('rename', async () => {
-              if (await sync.connect(newName)) { await reloadSettings(); go({ name: 'home' }); } else setNote('인터넷에 연결한 뒤 다시 해 주세요.');
-            })}>{confirm === 'rename' ? '한 번 더 누르면 바꿔요' : '이름 바꾸기'}</button>
-          </>
+        <h2>저장하고 다른 기기로 옮기기</h2>
+        <p>그림은 이 기기에 자동으로 저장돼요. 다른 기기에서 이어 하려면 작업실 파일을 만들어 옮기세요.</p>
+        {ready ? (
+          <Btn onClick={() => void share()} label="② 파일 저장하기" show className="wide btn-on" />
         ) : (
-          <>
-            <label htmlFor="child-name">별명</label>
-            <input id="child-name" className="field" value={settings.childName} maxLength={10} onChange={(e) => update({ childName: e.target.value })} />
-            <p className="muted">클라우드 저장이 아직 설정되지 않아 이 기기에만 저장해요.</p>
-          </>
+          <Btn onClick={() => void backup()} label="① 작업실 파일 만들기" show className="wide" />
         )}
+        <label className="btn wide filebtn" htmlFor="restore">파일 가져오기<input id="restore" type="file" accept="application/json,.json" onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        <p className="muted">아이폰은 "파일에 저장"에서 iCloud Drive를 고르면 다른 애플 기기에서 바로 열 수 있어요.</p>
+      </section>
+
+      <section className="panel">
+        <h2>아이 프로필</h2>
+        <label htmlFor="child-name">별명 (실명 대신 별명을 권장해요)</label>
+        <input id="child-name" className="field" value={settings.childName} maxLength={10} onChange={(e) => update({ childName: e.target.value })} />
       </section>
 
       <section className="panel">
@@ -181,16 +185,9 @@ function Panel() {
           ))}
         </section>
 
-        <section className="panel">
-        <h2>데이터 백업</h2>
-        <p className="muted">그림, 획 데이터, 펫을 파일 하나로 저장합니다.</p>
-        <Btn onClick={() => void backup()} label="백업 파일 저장" show className="wide" />
-        <label className="btn wide filebtn" htmlFor="restore">백업 가져오기<input id="restore" type="file" accept="application/json,.json" onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ''; }} /></label>
-      </section>
-
       <section className="panel">
         <h2>개인정보</h2>
-        <p>{sync ? '그림, 펫, 동화책, 녹음은 이 기기와 직접 만든 Supabase 저장소에 보관해요. 비밀번호가 없어 이름을 아는 사람은 볼 수 있어요. "모두 지우기"는 다른 기기에서도 지워져요.' : '그림, 별명, 펫은 이 기기의 브라우저에만 저장해요.'} 광고, 결제, 채팅은 없어요.</p>
+        <p>그림, 별명, 펫은 이 기기의 브라우저에만 저장됩니다. 계정, 광고, 결제, 채팅이 없고 그림을 서버로 보내지 않습니다. 화면 글꼴만 Google Fonts에서 받습니다.</p>
         <button type="button" className="mini danger" onClick={() => twice('all', async () => { await repo.clearAll(); await reloadSettings(); go({ name: 'home' }); })}>
           {confirm === 'all' ? '정말 모두 지울게요' : '모든 데이터 지우기'}
         </button>

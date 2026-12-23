@@ -5,14 +5,12 @@ import { createRepository } from './data/idb';
 import { unlockAudio } from './services/audio';
 
 async function start(initialRoute?: Route) {
-  const { repo, sync } = await createRepository();
-  // 화면을 그리기 전에 잠깐 내려받아 봅니다. 느리면 먼저 열고 뒤에서 이어 받습니다.
-  if (sync) await Promise.race([sync.sync(), new Promise((r) => setTimeout(r, 2500))]);
+  const repo = await createRepository();
   const settings = await repo.getSettings();
   let route = initialRoute;
   window.claude?.hot?.snapshot(() => ({ route }));
   createRoot(document.getElementById('root')!, { onUncaughtError: (e) => window.__fail?.(e) }).render(
-    <App repo={repo} sync={sync} initialSettings={settings} initialRoute={initialRoute} onRoute={(r) => (route = r)} />,
+    <App repo={repo} initialSettings={settings} initialRoute={initialRoute} onRoute={(r) => (route = r)} />,
   );
 }
 

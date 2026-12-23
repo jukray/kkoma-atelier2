@@ -23,7 +23,8 @@ export async function saveFile(filename: string, data: Blob): Promise<SaveOutcom
       await navigator.share({ files: [file] });
       return 'saved';
     } catch (e: any) {
-      return e?.name === 'AbortError' ? 'cancelled' : 'failed';
+      // 공유가 막히면 아래의 내려받기로 넘어갑니다.
+      if (e?.name === 'AbortError') return 'cancelled';
     }
   }
   const url = URL.createObjectURL(data);

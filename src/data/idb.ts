@@ -1,5 +1,4 @@
 // IndexedDB 구현. 사용할 수 없는 환경(일부 비공개 모드 등)에서는 메모리 저장소로 대신합니다.
-import { syncConfig, SyncStore } from './sync';
 import { MemoryStore, Repository, type KeyValueStore, type StoreName } from './repository';
 
 const DB_NAME = 'kkoma-atelier';
@@ -41,7 +40,7 @@ class IdbStore implements KeyValueStore {
 const within = <T>(ms: number, p: Promise<T>) =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
 
-async function localStore(): Promise<KeyValueStore> {
+export async function createRepository(): Promise<Repository> {
   // 아이폰 Safari는 첫 접속에서 IndexedDB가 응답 없이 멈출 때가 있어, 한 번 더 시도합니다.
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -49,19 +48,10 @@ async function localStore(): Promise<KeyValueStore> {
       await within(3000, store.get('kv', 'settings')); // 열리기만 하고 읽기가 멈추는 경우도 확인
       // 아이의 그림이 브라우저 정리 대상이 되지 않도록 요청합니다.
       navigator.storage?.persist?.().catch(() => {});
-      return store;
+      return new Repository(store);
     } catch (e) {
       console.warn('저장소를 열지 못했어요', e);
     }
   }
-  return new MemoryStore();
-}
-
-export async function createRepository(): Promise<{ repo: Repository; sync: SyncStore | null }> {
-  const local = await localStore();
-  const cfg = syncConfig();
-  if (!cfg) return { repo: new Repository(local), sync: null };
-  const sync = new SyncStore(local, cfg);
-  await sync.init();
-  return { repo: new Repository(sync), sync };
+  return new Repository(new MemoryStore());
 }

@@ -1,6 +1,7 @@
 // 홈: 아틀리에 방에서 펫이 돌아다닙니다.
 import { useEffect, useRef, useState } from 'react';
 import { createSamplePet } from '../app/artworks';
+import { importBackup } from '../data/backup';
 import { useApp, type Route } from '../app/context';
 import { Icon, type IconName } from '../components/icons';
 import { PetView, type Mood } from '../components/PetView';
@@ -11,7 +12,7 @@ import { sfx, unlockAudio } from '../services/audio';
 import { say } from '../services/speech';
 
 export function HomeScreen() {
-  const { repo, sync, settings, update, go } = useApp();
+  const { repo, settings, update, reloadSettings, go } = useApp();
   const [pet, setPet] = useState<Pet | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
@@ -37,6 +38,22 @@ export function HomeScreen() {
     say(`${josa(p.name, '이가')} 놀러 왔어요`);
   };
 
+  /** 새 기기: 다른 기기에서 만든 작업실 파일을 바로 불러옵니다. */
+  const load = async (file?: File) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      await importBackup(repo, JSON.parse(await file.text()));
+      await reloadSettings();
+      const pets = await repo.listPets();
+      setPet(pets[0] ?? null);
+      say(pets[0] ? '친구들이 돌아왔어요' : '그림을 가져왔어요');
+    } catch {
+      say('이 파일은 열 수 없어요');
+    }
+    setBusy(false);
+  };
+
   const menu: { key: string; icon: IconName; label: string; color: string; act: () => void }[] = [
     { key: 'draw', icon: 'draw', label: '그림 그리기', color: '#ffd9d2', act: () => open({ name: 'drawMenu' }) },
     { key: 'care', icon: 'pet', label: '펫 키우기', color: '#ffe8b8', act: () => (pet ? open({ name: 'care', petId: pet.id }) : (say('먼저 그림을 그려서 친구를 만들어요'), open({ name: 'drawMenu' }))) },
@@ -59,7 +76,6 @@ export function HomeScreen() {
         <div className="sign">
           <h1>꼬마 아틀리에</h1>
           {settings.childName && <p>{settings.childName}의 작업실</p>}
-          {sync && <p className="cloud" role="status">{{ off: '', saved: '☁️ 저장됐어요', saving: '☁️ 저장하는 중', offline: '📴 연결되면 저장해요' }[sync.status]}</p>}
         </div>
         <button type="button" className="btn lockbtn" aria-label="부모 메뉴" onClick={() => open({ name: 'parent' })}>
           <Icon name="lock" size={24} />
@@ -69,16 +85,19 @@ export function HomeScreen() {
         {pet === null && (
           <div className="empty">
             <button type="button" className="easel" onClick={() => open({ name: 'drawMenu' })} aria-label="그림 그려서 친구 만들기">
-              <svg viewBox="0 0 100 100" width="96" height="96" aria-hidden="true">
+              <svg viewBox="0 0 100 100" className="easelface" aria-hidden="true">
                 <path d="M20 45c0-22 15-32 30-32s30 10 30 32-12 40-30 40-30-18-30-40z" fill="none" stroke="#3d3356" strokeWidth="3" strokeDasharray="6 6" />
                 <circle cx="40" cy="45" r="4" fill="#3d3356" /><circle cx="60" cy="45" r="4" fill="#3d3356" />
                 <path d="M40 62q10 8 20 0" fill="none" stroke="#3d3356" strokeWidth="3" strokeLinecap="round" />
               </svg>
               <span>그림을 그리면<br />친구가 태어나요</span>
             </button>
+            <div className="row">
             <button type="button" className="btn samplebtn" disabled={busy} onClick={() => void sample()}>
-              <Icon name="sparkle" size={22} /> {busy ? '친구가 오는 중' : '구경 친구 만나기'}
+              <Icon name="sparkle" size={22} /> {busy ? '친구가 오는 중' : '구경 친구'}
             </button>
+            <label className="btn samplebtn filebtn" htmlFor="home-load">📂 파일 가져오기<input id="home-load" type="file" accept="application/json,.json" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} /></label>
+            </div>
           </div>
         )}
       </section>

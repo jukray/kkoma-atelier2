@@ -2,7 +2,7 @@
 import json, subprocess, sys, os
 from make import fid, script, trim, level, RATE
 from lib import tts, asr, gen, hear, cer
-lines, work, sid = json.load(open(sys.argv[1])), sys.argv[2], int(sys.argv[3])
+lines, work, sid = json.load(open(sys.argv[1]))['clips'], sys.argv[2], int(sys.argv[3])
 limit = float(sys.argv[4]) if len(sys.argv) > 4 else .12
 t, r = tts(), asr()
 for l in lines:

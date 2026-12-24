@@ -6,11 +6,13 @@ import { music } from './music';
 import { stretch } from './stretch';
 
 export interface Narrator {
-  speak(text: string): void;
+  speak(text: string, instead?: string): void;
   stop(): void;
 }
 
 interface Index {
+  /** 목소리를 만든 엔진 */
+  voice?: string;
   files: string[];
   /** 조각 → [꾸러미 번호, 시작, 길이] */
   clips: Record<string, [number, number, number]>;
@@ -90,16 +92,21 @@ class AppNarrator implements Narrator {
     await this.bank.prepare(this.names);
   }
 
+  async credit() {
+    return (await this.bank.open())?.voice ?? '기기 음성';
+  }
+
   private async refresh() {
     // 긴 이름부터 찾아야 "별"과 "별이"가 섞이지 않습니다.
     const names = await this.source().catch(() => []);
     this.names = [...new Set(names.map((n) => n.trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
   }
 
-  speak(text: string) {
+  /** instead: 녹음에 없는 글(직접 지은 제목 등)일 때 대신 할 말 */
+  speak(text: string, instead?: string) {
     this.stop();
     if (!this.enabled || !text) return;
-    void this.play(text, this.token);
+    void this.play(text, this.token, instead);
   }
 
   stop() {
@@ -117,7 +124,7 @@ class AppNarrator implements Narrator {
     window.speechSynthesis?.cancel();
   }
 
-  private async play(text: string, mine: number) {
+  private async play(text: string, mine: number, instead?: string): Promise<void> {
     const index = await this.bank.open();
     if (mine !== this.token) return;
     const match = () => index && plan(text, this.names, (k) => !!index.clips[k]);
@@ -129,7 +136,8 @@ class AppNarrator implements Narrator {
     }
     if (!clips) {
       // 테스트에서 빠진 문장을 찾는 데 씁니다.
-      if (index) window.dispatchEvent(new CustomEvent('kk-voice-miss', { detail: text }));
+      if (index && !instead) window.dispatchEvent(new CustomEvent('kk-voice-miss', { detail: text }));
+      if (index && instead) return this.play(instead, mine);
       return this.device(text);
     }
     const ctx = audioContext();
@@ -182,4 +190,4 @@ class AppNarrator implements Narrator {
 }
 
 export const narrator = new AppNarrator();
-export const say = (text: string) => narrator.speak(text);
+export const say = (text: string, instead?: string) => narrator.speak(text, instead);

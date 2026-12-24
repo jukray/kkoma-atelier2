@@ -166,7 +166,7 @@ export function BookReader({ bookId }: { bookId: string }) {
   }, [bookId]);
 
   const text = !book ? '' : page < 0 ? book.title : page >= book.pages.length ? '끝. 재미있었나요?' : book.pages[page]!.text;
-  // 녹음이 있으면 그 목소리로, 없으면 기기 음성으로 읽습니다.
+  // 부모 녹음이 있으면 그 목소리로, 없으면 앱에 넣은 목소리로 읽습니다.
   const recKey = `rec:${bookId}:${page}`;
   const read = async () => {
     narrator.stop();
@@ -174,7 +174,7 @@ export function BookReader({ bookId }: { bookId: string }) {
     const rec = await repo.getImage(recKey);
     setMine(rec ?? '');
     if (!settings.voice || studio) return;
-    if (!rec || !(await playRecording(rec))) say(text);
+    if (!rec || !(await playRecording(rec))) say(text, page < 0 ? '내가 만든 동화책이에요' : undefined);
   };
   useEffect(() => {
     if (text) void read();

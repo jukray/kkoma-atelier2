@@ -1,0 +1,91 @@
+name: 구글 목소리 녹음
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 할 일
+        type: choice
+        default: 목소리 샘플 듣기
+        options: [목소리 샘플 듣기, 모두 녹음해서 앱에 넣기]
+      voice:
+        description: 목소리
+        type: choice
+        default: Sulafat
+        options: [Sulafat, Leda, Achernar, Vindemiatrix, Aoede, Zephyr, Kore]
+      names:
+        description: 펫 이름 (쉼표로 구분, 12개까지. 아이의 실제 이름은 넣지 마세요)
+        type: string
+        required: false
+      titles:
+        description: 직접 지은 책 제목 (쉼표로 구분)
+        type: string
+        required: false
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: voice
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 도구 준비
+        run: |
+          pip install -q numpy
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+      - name: 발음 검사 모델 준비
+        if: inputs.job == '모두 녹음해서 앱에 넣기'
+        continue-on-error: true
+        run: |
+          pip install -q sherpa-onnx
+          mkdir -p /tmp/tts/sv
+          curl -sfL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2 | tar xj -C /tmp/tts/sv
+      - name: 목소리 샘플 만들기
+        if: inputs.job == '목소리 샘플 듣기'
+        env:
+          GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
+        run: python tools/voice/google.py samples /tmp/samples
+      - if: inputs.job == '목소리 샘플 듣기'
+        uses: actions/upload-artifact@v4
+        with:
+          name: 목소리-샘플
+          path: /tmp/samples
+      - name: 지난번 녹음 가져오기
+        if: inputs.job == '모두 녹음해서 앱에 넣기'
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/work
+          key: voice-${{ inputs.voice }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: voice-${{ inputs.voice }}-
+      - name: 모두 녹음하기
+        if: inputs.job == '모두 녹음해서 앱에 넣기'
+        env:
+          GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
+          PET_NAMES: ${{ inputs.names }}
+          TITLES: ${{ inputs.titles }}
+          VOICE: ${{ inputs.voice }}
+        run: python -u tools/voice/google.py all /tmp/work "$VOICE"
+      - name: 녹음 보관하기 (중간에 멈춰도 이어서 하도록)
+        if: always() && inputs.job == '모두 녹음해서 앱에 넣기'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/work
+          key: voice-${{ inputs.voice }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 앱에 넣고 배포하기
+        if: inputs.job == '모두 녹음해서 앱에 넣기'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VOICE: ${{ inputs.voice }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A public/voice dist/voice dist/sw.js tools/voice/my-names.json
+          git commit -m "Record the app voice with Google Chirp 3 HD ($VOICE)"
+          git push
+          gh workflow run pages.yml

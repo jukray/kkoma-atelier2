@@ -58,12 +58,20 @@ npx playwright install chromium && npm run test:e2e   # 아이폰 크기 터치 
 - 아이패드에서는 글자·버튼·아이콘·펫이 함께 약 1.3~1.6배 커집니다. 빌드할 때 CSS의 px가 rem으로 바뀌므로 `src/styles.css`의 `html { font-size }`만 고치면 전체 크기가 바뀝니다.
 - 테스트한 아이 화면의 버튼은 모두 44px 이상입니다.
 
-## 목소리 (0.3)
-Safari는 웹앱에 기본 음성만 내주기 때문에, 앱이 하는 말을 AI 음성(Supertonic 3)으로 미리 녹음해 `public/voice`에 넣었습니다.
-- `src/domain/speechplan.ts`가 글을 녹음 조각으로 나눕니다. 펫 이름은 "이름+조사" 조각을 이어 붙입니다.
-- 녹음에 없는 펫 이름은 "우리 친구"로 부르고, 직접 지은 책 제목처럼 녹음에 없는 글은 기기 음성으로 읽습니다.
-- 문장이나 이름(`tools/voice/lines.ts`의 `NAMES`)을 바꾸면 다시 녹음해야 합니다. `tools/voice/make.py`에 순서가 있습니다. `tests/unit-voice.test.ts`가 빠진 동화 문장을 찾습니다.
-- 음성 모델 가중치는 BigScience Open RAIL-M 라이선스이며 저장소에는 넣지 않았습니다. 합성 음성이라는 안내를 부모 메뉴에 둡니다.
+## 목소리
+Safari는 웹앱에 기본 음성만 내주기 때문에, 앱이 하는 말을 AI 음성으로 미리 녹음해 `public/voice`에 넣습니다. 아이가 쓰는 동안에는 외부 서버에 접속하지 않습니다.
+
+### 구글 목소리로 녹음하기 (Cloud Text-to-Speech, Chirp 3 HD)
+1. Google Cloud 프로젝트에 결제를 연결하고 **Cloud Text-to-Speech API**를 켠 뒤 API 키를 만듭니다. 키의 API 제한은 Cloud Text-to-Speech API 하나로 둡니다.
+2. 이 저장소 **Settings → Secrets and variables → Actions → New repository secret**에 `GOOGLE_TTS_KEY`라는 이름으로 키를 넣습니다. 코드나 대화에는 적지 않습니다.
+3. **Actions → 구글 목소리 녹음 → Run workflow**에서 샘플을 들어 보고, 고른 목소리로 "모두 녹음해서 앱에 넣기"를 실행합니다. 펫 이름과 책 제목을 함께 적으면 그 이름이 들어간 문장도 통째로 녹음합니다. 적은 이름은 `tools/voice/my-names.json`에 남아 다음에도 쓰입니다(공개 저장소이므로 아이의 실제 이름은 적지 마세요).
+
+### 구조
+- `src/domain/speechplan.ts`가 글을 녹음 조각으로 나눕니다. 통째로 녹음한 문장을 먼저 찾고, 없으면 "이름+조사" 조각을 이어 붙입니다.
+- 녹음에 없는 펫 이름은 "우리 친구"로, 직접 지은 책 제목은 "내가 만든 동화책이에요"로 읽습니다.
+- 앱의 문장을 바꾸면 `tsx tools/voice/lines.ts > tools/voice/lines.json`을 실행해 커밋하고 다시 녹음합니다. `tests/unit-voice.test.ts`가 빠진 동화 문장을 찾습니다.
+- 녹음 작업은 `public/voice`, `dist/voice`를 직접 커밋합니다. 다른 곳에서 작업할 때는 먼저 최신 상태를 받아야 새 목소리를 덮어쓰지 않습니다.
+- 기본으로 들어 있는 목소리는 Supertonic 3(가중치 라이선스 Open RAIL-M)입니다. 합성 음성이라는 안내를 부모 메뉴에 둡니다.
 
 ## 확인 범위
 자동 테스트는 Chromium의 아이폰 크기 화면과 터치 이벤트로 했습니다. 실제 아이폰 Safari에서의

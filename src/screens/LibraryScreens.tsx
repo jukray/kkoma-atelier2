@@ -32,7 +32,7 @@ export function Gallery() {
       <div className="scroll">
         <div className="grid-cards">
           {list?.map((a) => (
-            <button key={a.id} type="button" className="card" onClick={() => { sfx('pop'); say(a.name || '그리던 그림'); go({ name: 'artwork', artworkId: a.id }); }}>
+            <button key={a.id} type="button" className="card" onClick={() => { sfx('pop'); say(a.name || '그리던 그림', '내가 그린 그림이에요'); go({ name: 'artwork', artworkId: a.id }); }}>
               <img src={a.thumb} alt="" />
               <span>{a.name || '그리던 그림'}</span>
               {a.status === 'draft' && <em className="badge"><Icon name="pencil" size={22} /></em>}

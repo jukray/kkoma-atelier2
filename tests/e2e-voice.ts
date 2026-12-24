@@ -55,6 +55,24 @@ try {
     assert.ok(h.clips.length > 0, `${i + 1}쪽을 읽어야 함`);
     assert.deepEqual(h.robot, [], '기기 음성을 쓰지 않아야 함');
   }
+  // 직접 지은 제목도 기기 음성 대신 준비된 말로 읽음
+  await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((r) => { const o = indexedDB.open('kkoma-atelier'); o.onsuccess = () => r(o.result); });
+    const tx = db.transaction('kv', 'readwrite');
+    const store = tx.objectStore('kv');
+    const g = store.get('books');
+    g.onsuccess = () => store.put(g.result.map((b: any) => ({ ...b, title: '쿵쾅 대모험' })), 'books');
+    await new Promise((r) => (tx.oncomplete = r));
+    db.close();
+  });
+  await page.reload();
+  await btn('동화책 보관함').tap();
+  await page.locator('button', { hasText: '쿵쾅 대모험' }).first().tap();
+  await page.locator('.reader').waitFor();
+  await wait(1200);
+  h = await heard();
+  assert.ok(h.clips.length > 0);
+  assert.deepEqual(h.robot, []);
   console.log('E2E(voice) 통과');
 } finally {
   await browser.close();

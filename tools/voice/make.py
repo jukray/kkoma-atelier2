@@ -7,7 +7,6 @@
 """
 import collections, hashlib, json, os, re, subprocess, sys
 import numpy as np
-sys.path.insert(0, os.environ.get('VOICE_LIB', '/tmp/tts'))
 
 SPEED, RATE = 0.93, 24000
 
@@ -55,11 +54,15 @@ def synth(lines, work, sid, part):
             if best is None or e < best[0]: best = (e, x, heard)
             if e <= .1: break
         e, x, heard = best
-        x = level(trim(x, sr))
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-ar', str(RATE), '-c:a', 'libmp3lame', '-b:a', '40k', out + '.mp3'], input=x.astype('<f4').tobytes(), check=True)
-        json.dump({'key': key, 'cer': round(e, 3), 'heard': heard, 'sec': round(len(x) / sr, 2)}, open(out + '.json', 'w'), ensure_ascii=False)
+        sec = save(x, sr, out + '.mp3')
+        json.dump({'key': key, 'cer': round(e, 3), 'heard': heard, 'sec': round(sec, 2)}, open(out + '.json', 'w'), ensure_ascii=False)
 
-def pack(lines, work, out):
+def save(x, sr, out):
+    x = level(trim(x, sr))
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-ar', str(RATE), '-c:a', 'libmp3lame', '-b:a', '40k', out], input=x.astype('<f4').tobytes(), check=True)
+    return len(x) / sr
+
+def pack(lines, work, out, voice):
     os.makedirs(out, exist_ok=True)
     for f in os.listdir(out):
         if f.endswith('.bin'): os.remove(f'{out}/{f}')
@@ -74,10 +77,10 @@ def pack(lines, work, out):
         kind = 'name' if name.startswith('name:') else name
         fn = f'{kind}-{hashlib.sha1(blob).hexdigest()[:10]}.bin'
         open(f'{out}/{fn}', 'wb').write(blob); files.append(fn)
-    json.dump({'files': files, 'clips': clips}, open(f'{out}/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({'voice': voice, 'files': files, 'clips': clips}, open(f'{out}/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print(len(clips), 'clips', len(files), 'files', sum(os.path.getsize(f'{out}/{f}') for f in files) // 1024, 'KB')
 
 if __name__ == '__main__':
-    lines = json.load(open(sys.argv[2]))
+    lines = json.load(open(sys.argv[2]))['clips']
     if sys.argv[1] == 'synth': synth(lines, sys.argv[3], int(sys.argv[4]), sys.argv[5] if len(sys.argv) > 5 else '0/1')
-    else: pack(lines, sys.argv[3], sys.argv[4])
+    else: pack(lines, sys.argv[3], sys.argv[4], 'Supertonic 3')

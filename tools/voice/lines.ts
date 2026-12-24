@@ -1,4 +1,4 @@
-// 앱이 말하는 모든 문장을 모아 녹음할 조각 목록을 만듭니다: tsx tools/voice/lines.ts > lines.json
+// 앱이 말하는 모든 문장을 모아 녹음할 조각 목록을 만듭니다: tsx tools/voice/lines.ts > tools/voice/lines.json
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DRINKS, FOOD_GROUPS } from '../../src/content/foods';
@@ -23,7 +23,10 @@ const packs = new Map<string, string>(); // 조각 → 꾸러미
 const add = (pack: string, key: string) => key && !packs.has(key) && packs.set(key, pack);
 const whole = (pack: string, text: string) => sentences(text).forEach((s) => add(pack, s));
 /** 펫 이름이 들어가는 글: 이름을 뺀 조각만 모읍니다. */
+const templates = new Map<string, [string, string]>(); // 받침 없는 문장 → [꾸러미, 받침 있는 문장]
 const named = (pack: string, make: (name: string) => string) => {
+  const [open, closed] = [sentences(make('ㅁ가')), sentences(make('ㅁ각'))];
+  open.forEach((s, i) => s.includes('ㅁ가') && templates.set(s, [pack, closed[i]!]));
   for (const s of sentences(make('ㅁ가')).concat(sentences(make('ㅁ각')))) {
     const cut = splitName(s, 'ㅁ가')[0] ?? splitName(s, 'ㅁ각')[0];
     if (!cut) {
@@ -106,4 +109,4 @@ const names: [string, string][] = NAMES.flatMap((n) => nameForms(clean(n)).map((
 for (const [f, p] of names) if (!packs.has(f)) packs.set(f, p);
 // 자주 쓰는 "우리 친구"는 늘 함께 받습니다.
 const list = [...packs].filter(([k]) => !k.includes('ㅁ') && !/^(이야|야|을|를|이가|아야)$/.test(k)).map(([key, pack]) => ({ key, pack: pack === `name:${FALLBACK_NAME}` ? 'core' : pack, name: pack.startsWith('name:') }));
-process.stdout.write(JSON.stringify(list, null, 0));
+process.stdout.write(JSON.stringify({ clips: list, templates: [...templates].map(([open, [, closed]]) => ({ open, closed })) }));

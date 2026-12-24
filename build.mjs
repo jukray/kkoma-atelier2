@@ -41,6 +41,7 @@ for (const [dir, pwa] of [['dist', true], ['dist-web', false]]) {
   writeFileSync(join(dir, 'app.js'), appJs);
   writeFileSync(join(dir, 'app.css'), appCss);
   cpSync('public/fonts', join(dir, 'fonts'), { recursive: true });
+  cpSync('public/voice', join(dir, 'voice'), { recursive: true });
   writeFileSync(
     join(dir, 'index.html'),
     pwa
@@ -50,7 +51,7 @@ for (const [dir, pwa] of [['dist', true], ['dist-web', false]]) {
   if (pwa) {
     cpSync('public/icons', join(dir, 'icons'), { recursive: true });
     cpSync('public/manifest.webmanifest', join(dir, 'manifest.webmanifest'));
-    const version = createHash('sha1').update(appJs + appCss + html + read('public/sw.js')).digest('hex').slice(0, 10);
+    const version = createHash('sha1').update(appJs + appCss + html + read('public/sw.js') + read('public/voice/index.json')).digest('hex').slice(0, 10);
     writeFileSync(join(dir, 'sw.js'), read('public/sw.js').replace('__VERSION__', version));
   }
 }

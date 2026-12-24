@@ -58,6 +58,13 @@ npx playwright install chromium && npm run test:e2e   # 아이폰 크기 터치 
 - 아이패드에서는 글자·버튼·아이콘·펫이 함께 약 1.3~1.6배 커집니다. 빌드할 때 CSS의 px가 rem으로 바뀌므로 `src/styles.css`의 `html { font-size }`만 고치면 전체 크기가 바뀝니다.
 - 테스트한 아이 화면의 버튼은 모두 44px 이상입니다.
 
+## 목소리 (0.3)
+Safari는 웹앱에 기본 음성만 내주기 때문에, 앱이 하는 말을 AI 음성(Supertonic 3)으로 미리 녹음해 `public/voice`에 넣었습니다.
+- `src/domain/speechplan.ts`가 글을 녹음 조각으로 나눕니다. 펫 이름은 "이름+조사" 조각을 이어 붙입니다.
+- 녹음에 없는 펫 이름은 "우리 친구"로 부르고, 직접 지은 책 제목처럼 녹음에 없는 글은 기기 음성으로 읽습니다.
+- 문장이나 이름(`tools/voice/lines.ts`의 `NAMES`)을 바꾸면 다시 녹음해야 합니다. `tools/voice/make.py`에 순서가 있습니다. `tests/unit-voice.test.ts`가 빠진 동화 문장을 찾습니다.
+- 음성 모델 가중치는 BigScience Open RAIL-M 라이선스이며 저장소에는 넣지 않았습니다. 합성 음성이라는 안내를 부모 메뉴에 둡니다.
+
 ## 확인 범위
 자동 테스트는 Chromium의 아이폰 크기 화면과 터치 이벤트로 했습니다. 실제 아이폰 Safari에서의
 필압감, 음성, 메모리, 홈 화면 설치는 기기에서 확인해야 합니다.

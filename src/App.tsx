@@ -63,6 +63,12 @@ export function App({ repo, usage, initialSettings, initialRoute, onRoute }: { r
   music.setEnabled(settings.music);
 
   useEffect(() => usage.start(), []);
+  useEffect(() => {
+    void narrator.connect(async () => {
+      const [pets, arts, books] = await Promise.all([repo.listPets(), repo.listArtworks(), repo.listBooks()]);
+      return [...pets.map((p) => p.name), ...arts.map((a) => a.name), ...books.map((b) => b.hero?.name ?? '')];
+    });
+  }, []);
   // 한도를 넘는 순간에만 다시 그립니다.
   const over = useSyncExternalStore(usage.subscribe, () => settings.dailyLimitMin > 0 && usage.seconds >= settings.dailyLimitMin * 60);
   const resting = over && route.name !== 'parent';

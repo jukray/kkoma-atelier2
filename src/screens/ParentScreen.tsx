@@ -5,6 +5,8 @@ import { Btn, Header } from '../components/ui';
 import { clearProblems, problems } from '../core/errors';
 import { exportBackup, importBackup } from '../data/backup';
 import type { Artwork, Pet } from '../domain/types';
+import { unlockAudio } from '../services/audio';
+import { say } from '../services/speech';
 import { dataUrlToBlob, safeName, saveFile, type SaveOutcome } from '../services/files';
 
 const WORDS = ['여섯', '일곱', '여덟', '아홉'];
@@ -151,6 +153,8 @@ function Panel() {
         <label className="check"><input id="set-music" type="checkbox" checked={settings.music} onChange={(e) => update({ music: e.target.checked })} /> 배경음악</label>
         <label htmlFor="voice-rate">말하는 빠르기</label>
         <input id="voice-rate" type="range" min={0.6} max={1.3} step={0.05} value={settings.voiceRate} onChange={(e) => update({ voiceRate: Number(e.target.value) })} />
+        <button type="button" className="mini" onClick={() => { unlockAudio(); say('햇살 좋은 아침, 우리 친구는 기지개를 쭉 켰어요.'); }}>목소리 들어 보기</button>
+        <p className="muted">안내와 동화 목소리는 AI(Supertonic 3)가 만든 합성 음성이에요. 직접 지은 책 제목이나 녹음에 없는 이름은 기기 음성이나 "우리 친구"로 읽어요.</p>
       </section>
 
       <section className="panel">

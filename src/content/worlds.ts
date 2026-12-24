@@ -103,3 +103,6 @@ export const WORLDS: World[] = [
 ];
 
 export const worldById = (id: WorldId) => WORLDS.find((w) => w.id === id)!;
+
+/** 친구가 부탁하는 물건 */
+export const WANTS: [string, string][] = [['🍎', '사과'], ['🌸', '꽃'], ['🎈', '풍선'], ['⚽', '공'], ['🎁', '선물'], ['🍪', '쿠키'], ['📕', '책'], ['🧸', '곰 인형'], ['🔔', '종'], ['🍌', '바나나']];

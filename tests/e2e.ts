@@ -17,6 +17,10 @@ async function main() {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ko-KR' });
   const page = await context.newPage();
+  // 녹음된 목소리로 읽지 못한 글
+  const unvoiced = new Set<string>();
+  await page.exposeFunction('__miss', (t: string) => unvoiced.add(t));
+  await page.addInitScript(() => window.addEventListener('kk-voice-miss', (e) => (window as any).__miss((e as CustomEvent).detail)));
   const errors: string[] = [];
   page.on('pageerror', (e: Error) => errors.push(e.message));
   page.on('console', (m: any) => m.type() === 'error' && !/fonts\.g|ERR_/.test(m.text() + m.location().url) && errors.push(m.text()));
@@ -245,6 +249,7 @@ async function main() {
   await shot('22-trace-small');
 
   assert.deepEqual(errors, []);
+  assert.deepEqual([...unvoiced].filter((t) => !/내가 만든|테스트/.test(t)), [], '녹음에 빠진 문장이 없어야 함');
   console.log('E2E 통과');
   await browser.close();
   server.kill();

@@ -92,7 +92,7 @@ export function CareScreen({ petId }: { petId: string }) {
     petRef.current = next;
     setPet(next);
     void repo.savePet(next);
-    if (grew) later(2000, () => { sfx('fanfare'); speak(`우와! ${growth(next).name}가 되었어요!`); });
+    if (grew) later(2000, () => { sfx('fanfare'); speak(`우와! ${josa(growth(next).name, '이가')} 되었어요!`); });
   };
 
   const speak = (text: string) => {

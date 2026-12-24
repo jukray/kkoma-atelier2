@@ -7,7 +7,7 @@ import { PetView, type Mood } from '../components/PetView';
 import { Scene } from '../components/Scene';
 import { Btn, Confetti, Header } from '../components/ui';
 import { itemById, nextReward } from '../content/items';
-import { WORLDS, worldById, type GameId, type World, type WorldId } from '../content/worlds';
+import { WANTS, WORLDS, worldById, type GameId, type World, type WorldId } from '../content/worlds';
 import { levelOf, nextLevel } from '../domain/difficulty';
 import { growth } from '../domain/growth';
 import { GameDialog } from '../games';
@@ -57,8 +57,6 @@ const hide = (spots: World['spots']) => {
     return three;
   });
 };
-/** 친구가 부탁하는 물건 */
-const WANTS: [string, string][] = [['🍎', '사과'], ['🌸', '꽃'], ['🎈', '풍선'], ['⚽', '공'], ['🎁', '선물'], ['🍪', '쿠키'], ['📕', '책'], ['🧸', '곰 인형'], ['🔔', '종'], ['🍌', '바나나']];
 
 export function WorldScreen({ worldId, petId }: { worldId: WorldId; petId: string }) {
   const ui = useUi();

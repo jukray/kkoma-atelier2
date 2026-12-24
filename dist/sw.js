@@ -1,5 +1,5 @@
 // 앱 전체를 미리 저장해 오프라인에서도 그리기와 저장이 되게 합니다.
-const CACHE = 'kkoma-f85ad86595';
+const CACHE = 'kkoma-950e74d738';
 // 목소리 꾸러미는 이름에 내용의 지문이 있어, 앱이 바뀌어도 다시 받지 않습니다.
 const VOICE = 'kkoma-voice';
 const SHELL = ['./', './index.html', './app.js', './app.css', './fonts/jua.woff2', './voice/index.json', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
